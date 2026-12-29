@@ -42,8 +42,9 @@ class FavoritesManager extends DashboardPageController
     {
         $this->requireAsset('dashboard-favorites-manager/dashboard');
 
-        $this->set('favoriteLinks', $this->getDashboardFavoriteLinks());
-        $this->set('favoriteDisplayOrder', $this->getDashboardFavoritesService()->getDisplayOrder());
+        $service = $this->getDashboardFavoritesService();
+        $this->set('favoriteLinks', $service->getManagerFavoriteLinks());
+        $this->set('favoriteDisplayOrder', $service->getDisplayOrder());
         $packageController = $this->getManagerPackageController();
         $this->set('packageVersion', $packageController->getPackageVersion());
         $this->set('pendingPackageUpdate', $this->getPendingPackageUpdate($packageController));
@@ -133,7 +134,7 @@ class FavoritesManager extends DashboardPageController
 
         return $this->handleToggleDashboardPageResponse($result['success'], $result['message'] ?? '', [
             'favorite' => $favorite && $result['success'],
-            'favorites' => $this->getDashboardFavoriteLinks(),
+            'favorites' => $this->getDashboardFavoritesService()->getManagerFavoriteLinks(),
             'pageID' => $pageID,
         ]);
     }
@@ -190,10 +191,11 @@ class FavoritesManager extends DashboardPageController
             return $this->handleRemoveFavoritesResponse(false, t('No favorites selected.'));
         }
 
-        $result = $this->getDashboardFavoritesService()->removeCurrentUserDashboardFavorites($selected);
+        $service = $this->getDashboardFavoritesService();
+        $result = $service->removeCurrentUserDashboardFavorites($selected);
         $data = [
             'removed' => (int) $result['removed'],
-            'favorites' => $this->getDashboardFavoriteLinks(),
+            'favorites' => $service->getManagerFavoriteLinks(),
         ];
         if ($result['removed'] > 0) {
             return $this->handleRemoveFavoritesResponse(
@@ -280,77 +282,55 @@ class FavoritesManager extends DashboardPageController
 
     public function reorder_favorites()
     {
-        if (!$this->app->make('token')->validate('dashboard_favorites_manager_reorder', $this->request->request->get('ccm_token'))) {
-            return new JsonResponse([
-                'error' => [
-                    'message' => $this->app->make('token')->getErrorMessage(),
-                ],
-            ], 400);
+        $token = $this->app->make('token');
+        $data = $this->request->request->all();
+        if (!is_string($data['ccm_token'] ?? null) || !$token->validate('dashboard_favorites_manager_reorder', $data['ccm_token'])) {
+            return new JsonResponse(['error' => ['message' => $token->getErrorMessage()]], 400);
         }
 
         $service = $this->getDashboardFavoritesService();
-        if ($this->request->request->has('display_order')) {
-            $order = $this->request->request->get('display_order');
-            if (!$service->setDisplayOrder($order)) {
-                return new JsonResponse(['error' => ['message' => t('Invalid favorite order.')]], 400);
+        $status = 400;
+        $error = null;
+        if (array_key_exists('display_order', $data)) {
+            if (!$service->setDisplayOrder($data['display_order'])) {
+                $error = t('Invalid favorite order.');
             }
-
-            return new JsonResponse([
-                'success' => true,
-                'displayOrder' => $order,
-                'favorites' => $this->getDashboardFavoriteLinks(),
-            ]);
-        }
-
-        if ($service->getDisplayOrder() !== 'manual') {
-            return new JsonResponse(['error' => ['message' => t('Select manual order before moving favorites.')]], 409);
-        }
-
-        $favoriteKey = trim((string) $this->request->request->get('favorite_key', ''));
-        $direction = trim((string) $this->request->request->get('direction', ''));
-        if ($favoriteKey !== '' || $direction !== '') {
-            $result = $service->moveCurrentUserDashboardFavorite($favoriteKey, $direction);
+        } elseif ($service->getDisplayOrder() !== 'manual') {
+            $status = 409;
+            $error = t('Select manual order before moving favorites.');
+        } else {
+            $result = $this->applyManualOrder($data);
             if (!$result['success']) {
-                return new JsonResponse([
-                    'error' => [
-                        'message' => $result['message'],
-                    ],
-                ], 400);
+                $error = $result['message'];
             }
-
-            return new JsonResponse([
-                'success' => true,
-                'favorites' => $this->getDashboardFavoriteLinks(),
-            ]);
         }
 
-        $favoriteKeys = $this->request->request->get('favorite_keys', []);
-        if (!is_array($favoriteKeys) || empty($favoriteKeys)) {
-            return new JsonResponse([
-                'error' => [
-                    'message' => t('No favorites submitted.'),
-                ],
-            ], 400);
-        }
-
-        $result = $service->reorderCurrentUserDashboardFavorites($favoriteKeys);
-        if (!$result['success']) {
-            return new JsonResponse([
-                'error' => [
-                    'message' => $result['message'],
-                ],
-            ], 400);
+        if ($error !== null) {
+            return new JsonResponse(['error' => ['message' => $error]], $status);
         }
 
         return new JsonResponse([
             'success' => true,
-            'favorites' => $this->getDashboardFavoriteLinks(),
+            'displayOrder' => $service->getDisplayOrder(),
+            'favorites' => $service->getManagerFavoriteLinks(),
         ]);
     }
 
-    private function getDashboardFavoriteLinks()
+    private function applyManualOrder(array $data)
     {
-        return $this->getDashboardFavoritesService()->getManagerFavoriteLinks();
+        $service = $this->getDashboardFavoritesService();
+        $favoriteKey = trim(is_string($data['favorite_key'] ?? null) ? $data['favorite_key'] : '');
+        $direction = trim(is_string($data['direction'] ?? null) ? $data['direction'] : '');
+        if ($favoriteKey !== '' || $direction !== '') {
+            return $service->moveCurrentUserDashboardFavorite($favoriteKey, $direction);
+        }
+
+        $keys = $data['favorite_keys'] ?? [];
+        if (!is_array($keys) || !$keys || array_filter($keys, 'is_string') !== $keys) {
+            return ['success' => false, 'message' => t('No favorites submitted.')];
+        }
+
+        return $service->reorderCurrentUserDashboardFavorites($keys);
     }
 
     private function getManagerPackageController()
@@ -388,7 +368,7 @@ class FavoritesManager extends DashboardPageController
     private function getDashboardPageTree()
     {
         $favoritePageIDs = [];
-        foreach ($this->getDashboardFavoriteLinks() as $favorite) {
+        foreach ($this->getDashboardFavoritesService()->getManagerFavoriteLinks() as $favorite) {
             $pageID = (int) ($favorite['pageID'] ?? 0);
             if ($pageID > 0) {
                 $favoritePageIDs[$pageID] = true;

@@ -49,6 +49,25 @@
             check(await selector.isEnabled() && await selector.inputValue() === 'manual', 'Failed request left selector changed or disabled');
             check(await orphan.isChecked() && await moves.nth(1).isEnabled(), 'Failed request lost selection or disabled manual moves');
             check(JSON.stringify(await names.allTextContents()) === JSON.stringify(manual.map(row => row.name)), 'Failed request changed the list');
+
+            if (width === 390) {
+                // Saving a legacy relative URL as an absolute URL changes its selection key.
+                const moved = rows.filter({hasText: 'Valid moved page'});
+                const checkbox = moved.locator('input[type=checkbox]');
+                await checkbox.check();
+                const updated = {...manual[0], selectionKey: 'normalized-key'};
+                const saved = [manual[1], updated, ...manual.slice(2)];
+                await page.route(routePattern, route => route.fulfill({json: {success: true, favorites: saved}}), {times: 1});
+                await moved.locator('[data-dashboard-favorites-move=down]').click();
+                await page.waitForFunction(() => !document.querySelector('[data-dashboard-favorites-reorder-busy]'));
+                check(await moved.getAttribute('data-favorite-key') === updated.selectionKey, 'Next move would submit a stale key');
+                check(await checkbox.inputValue() === updated.selectionKey, 'Selection still uses the old key');
+                const sorted = saved.slice().sort((a, b) => a.name.localeCompare(b.name));
+                await page.route(routePattern, route => route.fulfill({json: {success: true, displayOrder: 'asc', favorites: sorted}}), {times: 1});
+                await selector.selectOption('asc');
+                await page.waitForFunction(() => !document.querySelector('[data-dashboard-favorites-order]').disabled);
+                check(await checkbox.isChecked() && await orphan.isChecked(), 'Sorting after a manual move lost selection');
+            }
         }
         check(errors.length === 0, errors.join('\n'));
         return {checks, status: 'passed'};

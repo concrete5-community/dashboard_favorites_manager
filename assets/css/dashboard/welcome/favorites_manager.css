@@ -75,6 +75,7 @@
     padding-top: 0.545rem;
 }
 
+.dashboard-favorites-manager label[for="dashboard-favorites-manager-order"],
 .dashboard-favorites-manager-table th {
     color: var(--dfm-text-secondary-color);
     font-weight: 600;
@@ -229,6 +230,10 @@
 
 .dashboard-favorites-manager-remove-cancel {
     border-color: #6c757d;
+}
+
+.dashboard-favorites-manager-options-panel-control .form-check-label:not([data-bs-theme="dark"] *) {
+    color: var(--dfm-text-secondary-color);
 }
 
 .dashboard-favorites-manager-options-panel-control {

@@ -133,7 +133,7 @@ if ($initialFavoriteLinksJson === false) {
     <?php } ?>
     <div class="dashboard-favorites-manager-current-user-notice">
         <i class="fas fa-info-circle" aria-hidden="true"></i>
-        <strong><?= t('Info: Favorites and settings on this page affect only the current user.') ?></strong>
+        <span><?= t('Info: Favorites and settings on this page affect only the current user.') ?></span>
     </div>
 
     <form method="post" action="<?= h($view->action('remove_favorites')) ?>" id="dashboard-favorites-manager-form">

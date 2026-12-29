@@ -186,21 +186,16 @@ class DashboardFavoritesService
             $collator->setStrength(\Collator::SECONDARY);
             $collator->setAttribute(\Collator::NUMERIC_COLLATION, \Collator::ON);
         }
-        $direction = $order === 'asc' ? 1 : -1;
-        usort($links, static function ($a, $b) use ($collator, $direction) {
-            foreach (['name', 'path'] as $field) {
-                $left = (string) $a[$field];
-                $right = (string) $b[$field];
-                $comparison = $collator ? $collator->compare($left, $right) : false;
-                if ($comparison === false) {
-                    $comparison = strnatcasecmp($left, $right);
-                }
-                if ($comparison !== 0) {
-                    return $direction * $comparison;
-                }
-            }
+        $compare = static function ($left, $right) use ($collator) {
+            $comparison = $collator ? $collator->compare($left, $right) : false;
 
-            return 0;
+            return $comparison === false ? strnatcasecmp($left, $right) : $comparison;
+        };
+        $direction = $order === 'asc' ? 1 : -1;
+        usort($links, static function (array $a, array $b) use ($compare, $direction) {
+            $comparison = $compare($a['name'], $b['name']) ?: $compare($a['path'], $b['path']);
+
+            return $direction * $comparison;
         });
 
         return $links;

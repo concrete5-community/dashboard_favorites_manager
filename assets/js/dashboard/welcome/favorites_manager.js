@@ -1,6 +1,7 @@
 (function () {
     var OPTIONS_PANEL_STORAGE_KEY = 'dashboardFavoritesManager.optionsPanelVisible';
     var favoriteDisplayOrder = 'manual';
+    var displayedFavorites = new Map();
     var dashboardPageSearchPages = null;
     var dashboardPageSearchLoading = false;
     var dashboardPageSearchCallbacks = [];
@@ -242,6 +243,32 @@
     function getFavoriteKeys(body) {
         return getFavoriteRows(body).map(function (row) {
             return row.getAttribute('data-favorite-key');
+        });
+    }
+
+    function syncManualFavoriteKeys(favorites) {
+        var body = document.querySelector('[data-dashboard-favorites-sort-url]');
+        var rows = body ? getFavoriteRows(body) : [];
+        var sameRows = rows.length === favorites.length && rows.every(function (row, index) {
+            var previous = displayedFavorites.get(row.getAttribute('data-favorite-key'));
+            var current = favorites[index];
+            return previous && previous.pageID === current.pageID && previous.path === current.path && previous.name === current.name;
+        });
+        if (!sameRows) {
+            renderFavoritesTable(favorites);
+            return;
+        }
+
+        // Saving legacy URLs can change selection keys even for rows that did not move.
+        rows.forEach(function (row, index) {
+            var favorite = favorites[index];
+            var oldKey = row.getAttribute('data-favorite-key');
+            if (oldKey !== favorite.selectionKey) {
+                displayedFavorites.delete(oldKey);
+                displayedFavorites.set(favorite.selectionKey, favorite);
+                row.setAttribute('data-favorite-key', favorite.selectionKey);
+                row.querySelector('.dashboard-favorites-manager-checkbox').value = favorite.selectionKey;
+            }
         });
     }
 
@@ -534,6 +561,10 @@
             }
         });
 
+        displayedFavorites.clear();
+        favorites.forEach(function (favorite) {
+            displayedFavorites.set(favorite.selectionKey, favorite);
+        });
         if (!favorites.length) {
             container.insertAdjacentHTML(
                 'beforeend',
@@ -705,6 +736,9 @@
                     onError();
                     showConcreteError(getJsonErrorMessage(json, getManagerText('data-dashboard-favorites-order-error')));
                     return;
+                }
+                if (!data.has('display_order')) {
+                    syncManualFavoriteKeys(json.favorites);
                 }
                 setFavoritesState(json, {
                     table: false,
