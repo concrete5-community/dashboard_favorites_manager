@@ -311,17 +311,11 @@ class DashboardFavoritesService
             $pageID = $this->getFavoriteItemPageID($item);
             $url = $this->normalizer->sanitizeFavoriteUrl($this->getFavoriteItemUrl($item)) ?? '';
             $name = $this->getFavoriteItemName($item);
-            if ($pageID > 0) {
-                $page = $this->getPageByID($pageID);
-                if ($this->normalizer->isDashboardPage($page)) {
-                    $existingPaths[$this->normalizer->getPagePath($page)] = true;
-                }
+            $page = $this->getPageByID($pageID);
+            if ($this->normalizer->isDashboardPage($page)) {
+                $existingPaths[$this->normalizer->getPagePath($page)] = true;
             }
-            $existingSelectionKeys[$this->getFavoriteSelectionKeyFromItem([
-                'pageID' => $pageID,
-                'url' => $url,
-                'name' => $name,
-            ])] = true;
+            $existingSelectionKeys[$this->getFavoriteSelectionKey($pageID, $url, $name)] = true;
         }
 
         $result = [
@@ -333,34 +327,23 @@ class DashboardFavoritesService
         ];
 
         foreach ($favorites as $favorite) {
-            $reportedName = is_array($favorite) ? trim((string) ($favorite['name'] ?? '')) : '';
-            $reportedPath = is_array($favorite) ? trim((string) ($favorite['path'] ?? '')) : '';
-            $item = $this->resolveImportedFavoriteItem($favorite, $canImportPage);
+            $resolved = $this->resolveImportedFavorite($favorite, $canImportPage);
+            $item = $resolved['item'];
+            $path = $resolved['path'];
+            $row = ['name' => $resolved['name'], 'path' => $path];
             if ($item === null) {
                 $result['skippedInvalid']++;
-                $result['rows'][] = [
-                    'name' => $reportedName,
-                    'path' => $reportedPath,
+                $result['rows'][] = $row + [
                     'status' => 'unavailable',
                     'message' => t('Dashboard page not found or not visible.'),
                 ];
                 continue;
             }
 
-            $pageID = $this->getFavoriteItemPageID($item);
-            $path = '';
-            if ($pageID > 0) {
-                $page = $this->getPageByID($pageID);
-                if ($this->normalizer->isDashboardPage($page)) {
-                    $path = $this->normalizer->getPagePath($page);
-                }
-            }
             $selectionKey = $this->getFavoriteSelectionKeyFromItem($item);
             if (($path !== '' && isset($existingPaths[$path])) || isset($existingSelectionKeys[$selectionKey])) {
                 $result['skippedExisting']++;
-                $result['rows'][] = [
-                    'name' => $this->getFavoriteItemName($item),
-                    'path' => $path,
+                $result['rows'][] = $row + [
                     'status' => 'existing',
                     'message' => t('Already in favorites.'),
                 ];
@@ -373,9 +356,7 @@ class DashboardFavoritesService
             }
             $existingSelectionKeys[$selectionKey] = true;
             $result['imported']++;
-            $result['rows'][] = [
-                'name' => $this->getFavoriteItemName($item),
-                'path' => $path,
+            $result['rows'][] = $row + [
                 'status' => 'imported',
                 'message' => t('Imported.'),
             ];
@@ -410,27 +391,34 @@ class DashboardFavoritesService
         return $favorites;
     }
 
-    private function resolveImportedFavoriteItem($favorite, callable $canImportPage)
+    private function resolveImportedFavorite($favorite, callable $canImportPage)
     {
-        if (!is_array($favorite)) {
-            return;
-        }
-
-        $page = null;
+        $favorite = is_array($favorite) ? $favorite : [];
+        $name = trim((string) ($favorite['name'] ?? ''));
         $path = trim((string) ($favorite['path'] ?? ''));
+        $page = null;
         if ($path !== '' && ($path === '/dashboard' || str_starts_with($path, '/dashboard/'))) {
             $page = Page::getByPath($path);
         }
 
-        if ($this->normalizer->isDashboardPage($page) && $canImportPage($page)) {
-            return [
-                'name' => (string) $page->getCollectionName(),
-                'url' => $this->normalizer->getDashboardFavoriteUrlFromPath($this->normalizer->getPagePath($page)),
-                'pageID' => (int) $page->getCollectionID(),
-                'isActive' => false,
-                'children' => [],
-            ];
+        if (!$this->normalizer->isDashboardPage($page) || !$canImportPage($page)) {
+            return ['item' => null, 'name' => $name, 'path' => $path];
         }
+
+        $item = [
+            'name' => (string) $page->getCollectionName(),
+            'url' => $this->normalizer->getDashboardFavoriteUrlFromPath($this->normalizer->getPagePath($page)),
+            'pageID' => (int) $page->getCollectionID(),
+            'isActive' => false,
+            'children' => [],
+        ];
+        $storedPage = $this->getPageByID($item['pageID']);
+
+        return [
+            'item' => $item,
+            'name' => $item['name'],
+            'path' => $this->normalizer->isDashboardPage($storedPage) ? $this->normalizer->getPagePath($storedPage) : '',
+        ];
     }
 
     public function getFavoriteSelectionKey($pageID, $url, $name)
