@@ -17,6 +17,14 @@ use Concrete\Package\DashboardFavoritesManager\Message\OverlayMessageQueue;
 
 class ToolbarManager
 {
+    public const DASHBOARD_ASSET = 'dashboard-favorites-manager/dashboard';
+
+    private const OVERLAY_ASSET = 'dashboard-favorites-manager/overlay';
+
+    private const SEARCH_ASSET = 'dashboard-favorites-manager/search';
+
+    private const TOOLBAR_ASSET = 'dashboard-favorites-manager/toolbar';
+
     private $app;
 
     private $settings;
@@ -113,30 +121,30 @@ class ToolbarManager
             }
 
             $view->addFooterItem('<script>window.DashboardFavoritesManagerToolbar=' . json_encode($toolbarConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script>');
-            $view->requireAsset('dashboard-favorites-manager/toolbar');
+            $view->requireAsset(self::TOOLBAR_ASSET);
         });
     }
 
     private function registerAssets($package)
     {
         $assetList = AssetList::getInstance();
-        $assetList->register('css', 'dashboard-favorites-manager/overlay', 'assets/css/overlay_messages.css', [], $package);
-        $assetList->register('javascript', 'dashboard-favorites-manager/search', 'assets/js/dashboard_search.js', [], $package);
-        $assetList->register('css', 'dashboard-favorites-manager/dashboard', 'assets/css/dashboard/welcome/favorites_manager.css', [], $package);
-        $assetList->register('javascript', 'dashboard-favorites-manager/dashboard', 'assets/js/dashboard/welcome/favorites_manager.js', [], $package);
-        $assetList->register('css', 'dashboard-favorites-manager/toolbar', 'assets/css/toolbar_favorites.css', [], $package);
-        $assetList->register('javascript', 'dashboard-favorites-manager/toolbar', 'assets/js/toolbar_favorites.js', [], $package);
-        $assetList->registerGroup('dashboard-favorites-manager/dashboard', [
-            ['css', 'dashboard-favorites-manager/overlay'],
-            ['css', 'dashboard-favorites-manager/dashboard'],
-            ['javascript', 'dashboard-favorites-manager/search'],
-            ['javascript', 'dashboard-favorites-manager/dashboard'],
+        $assetList->register('css', self::OVERLAY_ASSET, 'assets/css/overlay_messages.css', [], $package);
+        $assetList->register('javascript', self::SEARCH_ASSET, 'assets/js/dashboard_search.js', [], $package);
+        $assetList->register('css', self::DASHBOARD_ASSET, 'assets/css/dashboard/welcome/favorites_manager.css', [], $package);
+        $assetList->register('javascript', self::DASHBOARD_ASSET, 'assets/js/dashboard/welcome/favorites_manager.js', [], $package);
+        $assetList->register('css', self::TOOLBAR_ASSET, 'assets/css/toolbar_favorites.css', [], $package);
+        $assetList->register('javascript', self::TOOLBAR_ASSET, 'assets/js/toolbar_favorites.js', [], $package);
+        $assetList->registerGroup(self::DASHBOARD_ASSET, [
+            ['css', self::OVERLAY_ASSET],
+            ['css', self::DASHBOARD_ASSET],
+            ['javascript', self::SEARCH_ASSET],
+            ['javascript', self::DASHBOARD_ASSET],
         ]);
-        $assetList->registerGroup('dashboard-favorites-manager/toolbar', [
-            ['css', 'dashboard-favorites-manager/overlay'],
-            ['css', 'dashboard-favorites-manager/toolbar'],
-            ['javascript', 'dashboard-favorites-manager/search'],
-            ['javascript', 'dashboard-favorites-manager/toolbar'],
+        $assetList->registerGroup(self::TOOLBAR_ASSET, [
+            ['css', self::OVERLAY_ASSET],
+            ['css', self::TOOLBAR_ASSET],
+            ['javascript', self::SEARCH_ASSET],
+            ['javascript', self::TOOLBAR_ASSET],
         ]);
     }
 

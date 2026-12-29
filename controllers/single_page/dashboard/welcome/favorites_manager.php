@@ -17,6 +17,7 @@ use Concrete\Package\DashboardFavoritesManager\Favorites\DashboardFavoriteNormal
 use Concrete\Package\DashboardFavoritesManager\Favorites\DashboardFavoritesService;
 use Concrete\Package\DashboardFavoritesManager\Message\OverlayMessageQueue;
 use Concrete\Package\DashboardFavoritesManager\Search\DashboardPageSearch;
+use Concrete\Package\DashboardFavoritesManager\Toolbar\ToolbarManager;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -24,6 +25,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 class FavoritesManager extends DashboardPageController
 {
+    private const DASHBOARD_PATH = '/dashboard';
+
     private const IMPORT_REPORT_SESSION_KEY = 'dashboard_favorites_manager_import_report';
 
     private const IMPORT_FILE_MAX_BYTES = 65536;
@@ -40,7 +43,7 @@ class FavoritesManager extends DashboardPageController
 
     public function view()
     {
-        $this->requireAsset('dashboard-favorites-manager/dashboard');
+        $this->requireAsset(ToolbarManager::DASHBOARD_ASSET);
 
         $service = $this->getDashboardFavoritesService();
         $this->set('favoriteLinks', $service->getManagerFavoriteLinks());
@@ -378,7 +381,7 @@ class FavoritesManager extends DashboardPageController
         $pages = [];
         $addedPageIDs = [];
 
-        $dashboardPage = Page::getByPath('/dashboard');
+        $dashboardPage = Page::getByPath(self::DASHBOARD_PATH);
         if ($dashboardPage instanceof Page) {
             $this->addDashboardPageTreeItem($dashboardPage, $favoritePageIDs, $pages, $addedPageIDs);
         }
@@ -387,7 +390,7 @@ class FavoritesManager extends DashboardPageController
         if (method_exists($pageList, 'includeSystemPages')) {
             $pageList->includeSystemPages();
         }
-        $pageList->filterByPath('/dashboard');
+        $pageList->filterByPath(self::DASHBOARD_PATH);
 
         foreach ($pageList->getResults() as $page) {
             $this->addDashboardPageTreeItem($page, $favoritePageIDs, $pages, $addedPageIDs, false);
@@ -583,7 +586,7 @@ class FavoritesManager extends DashboardPageController
 
         $this->dashboardDirectTargetCache[$path] = true;
 
-        if ($path === '/dashboard' || $this->hasDedicatedDashboardController($page)) {
+        if ($path === self::DASHBOARD_PATH || $this->hasDedicatedDashboardController($page)) {
             return true;
         }
 
@@ -622,7 +625,7 @@ class FavoritesManager extends DashboardPageController
     private function getDashboardParentPath($path)
     {
         $path = trim((string) $path);
-        if ($path === '' || $path === '/dashboard') {
+        if ($path === '' || $path === self::DASHBOARD_PATH) {
             return '';
         }
 
@@ -775,7 +778,7 @@ class FavoritesManager extends DashboardPageController
             }
         }
 
-        return (string) \URL::to('/dashboard');
+        return (string) \URL::to(self::DASHBOARD_PATH);
     }
 
     private function getCurrentUserID()

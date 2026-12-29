@@ -21,6 +21,7 @@
 /** @var array|null $pendingPackageUpdate */
 /** @var array $overlayMessages */
 
+$toolbarDisabledClass = $toolbarFavoritesEnabled ? '' : ' is-disabled';
 $initialFavoriteLinksJson = json_encode($favoriteLinks, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 if ($initialFavoriteLinksJson === false) {
     $initialFavoriteLinksJson = '[]';
@@ -212,37 +213,37 @@ if ($initialFavoriteLinksJson === false) {
         </div>
 
         <div class="dashboard-favorites-manager-import-export">
-            <div class="dashboard-favorites-manager-menu-options<?= $toolbarFavoritesEnabled ? '' : ' is-disabled' ?>">
+            <div class="dashboard-favorites-manager-menu-options<?= $toolbarDisabledClass ?>">
                 <div class="dashboard-favorites-manager-options-heading">
                     <?= t('Menu options') ?>
                 </div>
-                <div class="form-check form-switch dashboard-favorites-manager-dependent-switch<?= $toolbarFavoritesEnabled ? '' : ' is-disabled' ?>">
+                <div class="form-check form-switch dashboard-favorites-manager-dependent-switch<?= $toolbarDisabledClass ?>">
                     <input type="checkbox" class="form-check-input" id="dashboard-favorites-manager-search-enabled" name="toolbar_search_enabled" value="1" aria-label="<?= h(t('Show dashboard page search')) ?>" form="dashboard-favorites-manager-toolbar-settings" onchange="this.form.submit()" <?= $toolbarFavoritesEnabled && $toolbarSearchEnabled ? 'checked' : '' ?> <?= $toolbarFavoritesEnabled ? '' : 'disabled' ?>>
                     <span class="form-check-label">
                         <?= t('Show dashboard page search') ?>
                     </span>
                 </div>
-                <div class="form-check form-switch dashboard-favorites-manager-dependent-switch<?= $toolbarFavoritesEnabled ? '' : ' is-disabled' ?>">
+                <div class="form-check form-switch dashboard-favorites-manager-dependent-switch<?= $toolbarDisabledClass ?>">
                     <input type="checkbox" class="form-check-input" id="dashboard-favorites-manager-keep-open-on-page-change-enabled" name="toolbar_keep_open_on_page_change_enabled" value="1" aria-label="<?= h(t('Keep menu open after page change (click on star to close)')) ?>" form="dashboard-favorites-manager-toolbar-settings" onchange="this.form.submit()" <?= $toolbarFavoritesEnabled && $toolbarKeepOpenOnPageChangeEnabled ? 'checked' : '' ?> <?= $toolbarFavoritesEnabled ? '' : 'disabled' ?>>
                     <span class="form-check-label">
                         <?= t('Keep menu open after page change (click on star to close)') ?>
                     </span>
                 </div>
-                <div class="form-check form-switch dashboard-favorites-manager-dependent-switch<?= $toolbarFavoritesEnabled ? '' : ' is-disabled' ?>">
+                <div class="form-check form-switch dashboard-favorites-manager-dependent-switch<?= $toolbarDisabledClass ?>">
                     <input type="checkbox" class="form-check-input" id="dashboard-favorites-manager-tooltips-enabled" name="toolbar_tooltips_enabled" value="1" aria-label="<?= h(t('Show toolbar favorites tooltips')) ?>" form="dashboard-favorites-manager-toolbar-settings" onchange="this.form.submit()" <?= $toolbarFavoritesEnabled && $toolbarTooltipsEnabled ? 'checked' : '' ?> <?= $toolbarFavoritesEnabled ? '' : 'disabled' ?>>
                     <span class="form-check-label">
                         <?= t('Show toolbar favorites tooltips') ?>
                     </span>
                 </div>
                 <?php if ($canUseToolbarClearCache) { ?>
-                <div class="form-check form-switch dashboard-favorites-manager-dependent-switch<?= $toolbarFavoritesEnabled ? '' : ' is-disabled' ?>">
+                <div class="form-check form-switch dashboard-favorites-manager-dependent-switch<?= $toolbarDisabledClass ?>">
                     <input type="checkbox" class="form-check-input" id="dashboard-favorites-manager-clear-cache-enabled" name="toolbar_clear_cache_enabled" value="1" aria-label="<?= h(t('Show "Clear cache now!" action')) ?>" form="dashboard-favorites-manager-toolbar-settings" onchange="this.form.submit()" <?= $toolbarFavoritesEnabled && $toolbarClearCacheEnabled ? 'checked' : '' ?> <?= $toolbarFavoritesEnabled ? '' : 'disabled' ?>>
                     <span class="form-check-label">
                         <?= t('Show "Clear cache now!" action') ?>
                     </span>
                 </div>
                 <?php } ?>
-                <div class="form-check form-switch dashboard-favorites-manager-dependent-switch<?= $toolbarFavoritesEnabled ? '' : ' is-disabled' ?>">
+                <div class="form-check form-switch dashboard-favorites-manager-dependent-switch<?= $toolbarDisabledClass ?>">
                     <input type="checkbox" class="form-check-input" id="dashboard-favorites-manager-logout-enabled" name="toolbar_logout_enabled" value="1" aria-label="<?= h(t('Show "Log out" action')) ?>" form="dashboard-favorites-manager-toolbar-settings" onchange="this.form.submit()" <?= $toolbarFavoritesEnabled && $toolbarLogoutEnabled ? 'checked' : '' ?> <?= $toolbarFavoritesEnabled ? '' : 'disabled' ?>>
                     <span class="form-check-label">
                         <?= t('Show "Log out" action') ?>
