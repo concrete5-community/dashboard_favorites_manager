@@ -13,7 +13,7 @@ php .tests/page_load_cleanup.php
 Remove-Item Env:/DFM_TEST_BASE_PATH
 ```
 
-The regression runner contains 50 named scenarios covering page IDs and legacy URLs, deleted pages, stale URLs, permissions, invalid URLs, nested items, duplicate removal, reordering, import/export, guests, request caching and automatic cleanup. The read methods do not write user data. The separate page-view cleanup removes only confirmed missing pages from explicitly stored favorites, saves only after a removal, and preserves existing pages even without view permission. A deleted positive page ID must not silently resolve to a different page reusing the stored URL.
+The regression runner covers page IDs and legacy URLs, deleted pages, stale URLs, permissions, invalid URLs, nested items, duplicate removal, reordering, reversible alphabetical views, import/export, guests, request caching and automatic cleanup. The read methods do not write user data. The separate page-view cleanup removes only confirmed missing pages from explicitly stored favorites, saves only after a removal, and preserves existing pages even without view permission. A deleted positive page ID must not silently resolve to a different page reusing the stored URL.
 
 `page_load_cleanup.php` exercises the actual package startup and toolbar callbacks with small core doubles. It verifies dashboard cleanup with the star menu enabled and disabled, navigation cache invalidation before dashboard controller startup, continued toolbar rendering, shared page lookups, and no extra writes for a clean list. No HTTP cleanup request is added.
 
@@ -28,6 +28,8 @@ Automatic cleanup was also verified on 2026-10-22 in the selected `testcms_c5_95
 This run used actual HTTP responses and persisted CMS data; it did not run browser JavaScript interactions. The scripts are `live/gate.php` (actions `automatic-seed`, `automatic-assert`) and `live/automatic_http.php` (actions `before`, `dashboard`, `manager`). Keep credentials and cookie jars in the selected container. Run CMS CLI commands as `www-data`: running fixture installation as root created an unwritable cache directory, which was corrected before the HTTP assertions. The first HTTP harness also used an incorrect manager selector; it was corrected to match the actual view.
 
 ## Isolated browser smoke
+
+Run both `browser_smoke.js` and `browser_order.js` with the fixture below. The order checks exercise the shared selector, table and star menu updates, selection, manual controls and failed saves. PHP regression tests cover persistence and the sorting algorithm.
 
 The fixture renders the actual manager PHP view, CSS and JavaScript, together with the actual toolbar scripts. Set the path to an existing local jQuery asset (for example Concrete's `concrete/js/jquery.js`), then serve this checkout locally:
 

@@ -43,6 +43,7 @@ class FavoritesManager extends DashboardPageController
         $this->requireAsset('dashboard-favorites-manager/dashboard');
 
         $this->set('favoriteLinks', $this->getDashboardFavoriteLinks());
+        $this->set('favoriteDisplayOrder', $this->getDashboardFavoritesService()->getDisplayOrder());
         $packageController = $this->getManagerPackageController();
         $this->set('packageVersion', $packageController->getPackageVersion());
         $this->set('pendingPackageUpdate', $this->getPendingPackageUpdate($packageController));
@@ -287,10 +288,28 @@ class FavoritesManager extends DashboardPageController
             ], 400);
         }
 
+        $service = $this->getDashboardFavoritesService();
+        if ($this->request->request->has('display_order')) {
+            $order = $this->request->request->get('display_order');
+            if (!$service->setDisplayOrder($order)) {
+                return new JsonResponse(['error' => ['message' => t('Invalid favorite order.')]], 400);
+            }
+
+            return new JsonResponse([
+                'success' => true,
+                'displayOrder' => $order,
+                'favorites' => $this->getDashboardFavoriteLinks(),
+            ]);
+        }
+
+        if ($service->getDisplayOrder() !== 'manual') {
+            return new JsonResponse(['error' => ['message' => t('Select manual order before moving favorites.')]], 409);
+        }
+
         $favoriteKey = trim((string) $this->request->request->get('favorite_key', ''));
         $direction = trim((string) $this->request->request->get('direction', ''));
         if ($favoriteKey !== '' || $direction !== '') {
-            $result = $this->getDashboardFavoritesService()->moveCurrentUserDashboardFavorite($favoriteKey, $direction);
+            $result = $service->moveCurrentUserDashboardFavorite($favoriteKey, $direction);
             if (!$result['success']) {
                 return new JsonResponse([
                     'error' => [
@@ -314,7 +333,7 @@ class FavoritesManager extends DashboardPageController
             ], 400);
         }
 
-        $result = $this->getDashboardFavoritesService()->reorderCurrentUserDashboardFavorites($favoriteKeys);
+        $result = $service->reorderCurrentUserDashboardFavorites($favoriteKeys);
         if (!$result['success']) {
             return new JsonResponse([
                 'error' => [

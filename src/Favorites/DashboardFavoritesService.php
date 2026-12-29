@@ -8,11 +8,16 @@ defined('C5_EXECUTE') or die('Access Denied.');
 
 use Concrete\Core\Application\UserInterface\Dashboard\Navigation\FavoritesNavigationCache;
 use Concrete\Core\Application\UserInterface\Dashboard\Navigation\FavoritesNavigationFactory;
+use Concrete\Core\Localization\Localization;
 use Concrete\Core\Page\Page;
 use Concrete\Core\User\User;
 
 class DashboardFavoritesService
 {
+    public const DISPLAY_ORDER_KEY = 'DASHBOARD_FAVORITES_MANAGER_DISPLAY_ORDER';
+
+    private const DISPLAY_ORDERS = ['manual', 'asc', 'desc'];
+
     private const EXPORT_FORMAT = 'dashboard_favorites_manager';
 
     private const EXPORT_VERSION = 1;
@@ -149,6 +154,68 @@ class DashboardFavoritesService
         return $this->normalizer->normalizeItems($items);
     }
 
+    public function getDisplayOrder()
+    {
+        $user = new User();
+        $order = $user->isRegistered() ? $user->config(self::DISPLAY_ORDER_KEY) : null;
+
+        return in_array($order, self::DISPLAY_ORDERS, true) ? $order : 'manual';
+    }
+
+    public function setDisplayOrder($order)
+    {
+        $user = new User();
+        if (!$user->isRegistered() || !in_array($order, self::DISPLAY_ORDERS, true)) {
+            return false;
+        }
+
+        $user->saveConfig(self::DISPLAY_ORDER_KEY, $order);
+
+        return true;
+    }
+
+    private function orderForDisplay(array $links)
+    {
+        $order = $this->getDisplayOrder();
+        if ($order === 'manual' || count($links) < 2) {
+            return $links;
+        }
+
+        $collator = class_exists(\Collator::class) ? \Collator::create(Localization::activeLocale()) : null;
+        if ($collator) {
+            $collator->setStrength(\Collator::SECONDARY);
+            $collator->setAttribute(\Collator::NUMERIC_COLLATION, \Collator::ON);
+        }
+        $direction = $order === 'asc' ? 1 : -1;
+        usort($links, static function ($a, $b) use ($collator, $direction) {
+            foreach (['name', 'path'] as $field) {
+                $left = (string) $a[$field];
+                $right = (string) $b[$field];
+                $comparison = $collator ? $collator->compare($left, $right) : false;
+                if ($comparison === false) {
+                    $comparison = strnatcasecmp($left, $right);
+                }
+                if ($comparison !== 0) {
+                    return $direction * $comparison;
+                }
+            }
+
+            return 0;
+        });
+
+        return $links;
+    }
+
+    private function getDisplayName(array $favorite)
+    {
+        $name = trim($favorite['name']);
+        if ($name === '' && $favorite['isAvailable']) {
+            $name = (string) $favorite['page']->getCollectionName();
+        }
+
+        return $name !== '' ? $name : $favorite['pagePath'];
+    }
+
     public function getToolbarFavoriteLinks()
     {
         $links = [];
@@ -158,12 +225,7 @@ class DashboardFavoritesService
                 continue;
             }
 
-            $name = trim($favorite['name']);
             $path = $favorite['pagePath'];
-            if ($name === '') {
-                $name = (string) $favorite['page']->getCollectionName();
-            }
-
             if ($path === null || $path === '' || isset($seenUrls[$path])) {
                 continue;
             }
@@ -171,16 +233,21 @@ class DashboardFavoritesService
             $seenUrls[$path] = true;
             $links[] = [
                 'pageID' => (int) $favorite['pageID'],
-                'name' => $name !== '' ? $name : $path,
+                'name' => $this->getDisplayName($favorite),
                 'path' => $path,
                 'url' => $this->normalizer->getDashboardFavoriteUrlFromPath($path),
             ];
         }
 
-        return $links;
+        return $this->orderForDisplay($links);
     }
 
     public function getManagerFavoriteLinks()
+    {
+        return $this->orderForDisplay($this->buildManagerFavoriteLinks());
+    }
+
+    private function buildManagerFavoriteLinks($forExport = false)
     {
         $links = [];
         foreach ($this->getResolvedFavoriteItems() as $favorite) {
@@ -196,7 +263,7 @@ class DashboardFavoritesService
             $links[$selectionKey] = [
                 'selectionKey' => $selectionKey,
                 'pageID' => $favorite['pageID'],
-                'name' => $favorite['name'],
+                'name' => $forExport ? $favorite['name'] : $this->getDisplayName($favorite),
                 'path' => $favorite['pagePath'] !== '' ? $favorite['pagePath'] : ($favorite['urlPath'] ?? ''),
                 'url' => $favorite['isAvailable'] ? $this->normalizer->getDashboardFavoriteUrlFromPath($favorite['pagePath']) : '',
                 'isUnavailable' => !$favorite['isAvailable'],
@@ -329,7 +396,7 @@ class DashboardFavoritesService
     private function getDashboardFavoriteExportItems()
     {
         $favorites = [];
-        foreach ($this->getManagerFavoriteLinks() as $favorite) {
+        foreach ($this->buildManagerFavoriteLinks(true) as $favorite) {
             $pageID = (int) ($favorite['pageID'] ?? 0);
             $path = '';
             if ($pageID > 0) {

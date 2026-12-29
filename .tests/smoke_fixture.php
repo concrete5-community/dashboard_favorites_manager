@@ -23,6 +23,7 @@ User::$items = [
     ['name' => '<img src=x onerror="window.fixtureXss=1">', 'url' => '/dashboard/<script>alert(1)</script>'],
 ];
 $service = new DashboardFavoritesService(new stdClass(), '/dashboard/manager', new DashboardFavoriteNormalizer());
+$favoriteDisplayOrder = $service->getDisplayOrder();
 $favoriteLinks = $service->getManagerFavoriteLinks();
 $packageVersion = 'test fixture';
 $toolbarFavoritesEnabled = $toolbarSearchEnabled = $toolbarClearCacheEnabled = $toolbarLogoutEnabled = true;

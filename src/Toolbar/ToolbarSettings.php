@@ -7,6 +7,7 @@ namespace Concrete\Package\DashboardFavoritesManager\Toolbar;
 defined('C5_EXECUTE') or die('Access Denied.');
 
 use Concrete\Core\User\User;
+use Concrete\Package\DashboardFavoritesManager\Favorites\DashboardFavoritesService;
 use Concrete\Package\DashboardFavoritesManager\Search\DashboardPageSearch;
 
 class ToolbarSettings
@@ -30,6 +31,7 @@ class ToolbarSettings
     private const USER_CONFIG_TOOLBAR_KEEP_OPEN_ON_PAGE_CHANGE = 'DASHBOARD_FAVORITES_MANAGER_TOOLBAR_KEEP_OPEN_ON_PAGE_CHANGE';
 
     private const USER_CONFIG_KEYS = [
+        DashboardFavoritesService::DISPLAY_ORDER_KEY,
         self::USER_CONFIG_TOOLBAR_ENABLED,
         self::USER_CONFIG_TOOLBAR_SEARCH_ENABLED,
         self::USER_CONFIG_LEGACY_TOOLBAR_SEARCH_MAX_RESULTS,

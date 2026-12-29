@@ -8,11 +8,11 @@ The package adds a dedicated dashboard page where users can add, remove, reorder
 
 It also **adds an optional star button** to the Concrete CMS toolbar. This button opens a quick menu with the current user's dashboard favorites, making frequently used dashboard pages easier to reach.
 
-Favorites can be reordered with **drag and drop** in table, or with simple up and down controls on smaller screens. A real-time search feature makes it easy to find dashboard pages and add them to favorites in one single operation.
+Choose **Manual**, **A–Z**, or **Z–A** in the Favorites Manager. The manager and the toolbar star menu use the same order. Switch back to **Manual** at any time to restore your saved order.
 
-The toolbar menu shows the current user's favorites, can search dashboard pages, and can optionally show the Concrete CMS version, "Clear cache now!", and "Log out".
+Use the built-in search to open dashboard pages or add them to your favorites.
 
-All settings are saved **per user.**
+Each user has their own favorites, sorting preference, and toolbar settings.
 
 ## Installation
 
@@ -47,26 +47,55 @@ After installation, open Dashboard > Welcome > Dashboard Favorites Manager to ma
 
 ## Features
 
-- Dedicated dashboard page to manage Concrete CMS dashboard favorites
-- Add or remove dashboard pages from favorites
-- Reorder favorites with drag and drop on desktop
-- Reorder favorites with up/down controls on smaller screens
-- Search dashboard pages before adding them
-- Import favorites from JSON
-- Export favorites to JSON
-- Import report showing imported, existing, and unavailable items
-- Optional toolbar star button for quick favorites access
-- Optional dashboard page search inside the toolbar favorites menu
-- Add or remove dashboard pages from favorites directly from toolbar search results
-- Optional Concrete CMS version label inside the toolbar
-- Optional "Clear cache now!" action inside the toolbar menu
-- Optional "Log out" action inside the toolbar menu
-- Per-user settings and favorites
-- Automatically repairs malformed dashboard favorite data where possible
-- Safe dashboard-only favorite links in the toolbar menu
-- Checks legacy URL-only favorites against existing dashboard pages and permissions
-- Automatically removes favorites for deleted pages when loading the dashboard or using the enabled toolbar menu
-- Marks unavailable favorites in the manager without clickable links, keeping them selectable for removal
+### Favorites Manager
+
+- Manage your Concrete CMS dashboard favorites on a dedicated page
+- Add favorites or select one or more favorites to remove
+- Collapse or expand the options panel. It remembers your preference
+
+### Favorites order
+
+- Choose **Manual**, **A–Z**, or **Z–A** for both the manager and the star menu
+- In **Manual** mode, drag and drop favorites on desktop or use the up and down controls on smaller screens
+- Sort favorites alphabetically by name, including newly added favorites
+- When names match, sort by the full path in the same direction, regardless of folder depth
+- Switch back to **Manual** to restore your saved order
+
+### Dashboard page search
+
+Real-time search is available in the Favorites Manager. You can also enable it in the toolbar star menu. Both offer the same controls.
+
+- Search dashboard pages by name or path
+- Sort results by name or path
+- Open a page directly from the results
+- Add or remove favorites without leaving the results
+
+When you add or remove a favorite, the star updates in both the manager and the toolbar menu.
+
+### Toolbar
+
+- Show an optional star button for quick access to your favorites
+- See the path alongside each favorite when several pages share the same name
+- Open a favorite in a new tab from the star menu
+- Show optional tooltips for favorites
+- Keep the menu open after following a link
+- Show the Concrete CMS version in the toolbar
+- Add **Clear cache now!** to the menu if you have permission to clear the cache
+- Add **Log out** to the menu
+
+### Import and export
+
+- Import favorites from a JSON file with format validation and duplicate detection
+- See which favorites were imported, already existed, or were unavailable
+- Export favorites to JSON in your saved manual order, even while viewing them alphabetically
+
+### Unavailable pages and data cleanup
+
+- Repair malformed favorites automatically where possible
+- Show only accessible dashboard links in the toolbar menu
+- Check older URL-only favorites against existing dashboard pages and your permissions
+- Automatically remove favorites for deleted pages when the dashboard loads or the toolbar favorites menu is enabled
+- Keep unavailable favorites visible in the manager so you can select and remove them without opening the page
 
 ## License
 

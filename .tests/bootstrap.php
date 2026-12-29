@@ -9,6 +9,13 @@ namespace {
     }
 }
 
+namespace Concrete\Core\Localization {
+    class Localization
+    {
+        public static function activeLocale() { return 'it_IT'; }
+    }
+}
+
 namespace Concrete\Core\Page {
     class Page
     {
@@ -69,7 +76,11 @@ namespace Concrete\Core\User {
         public function saveConfig($key, $value)
         {
             self::$writes++;
-            self::$items = json_decode($value, true);
+            if ($key === 'DASHBOARD_FAVORITES') {
+                self::$items = json_decode($value, true);
+            } else {
+                self::$settings[$key] = $value;
+            }
         }
     }
 }

@@ -1,6 +1,7 @@
 <?php defined('C5_EXECUTE') or die('Access Denied.');
 
 /** @var array $favoriteLinks */
+/** @var string $favoriteDisplayOrder */
 /** @var string $packageVersion */
 /** @var bool $toolbarFavoritesEnabled */
 /** @var bool $toolbarSearchEnabled */
@@ -353,6 +354,14 @@ if ($initialFavoriteLinksJson === false) {
                     </li>
                 </ul>
                 <div class="dashboard-favorites-manager-page-search-empty text-muted small" data-dashboard-page-search-empty></div>
+            </div>
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <label for="dashboard-favorites-manager-order" class="mb-0"><?= t('Favorites order') ?></label>
+                <select id="dashboard-favorites-manager-order" class="form-select form-select-sm w-auto" data-dashboard-favorites-order autocomplete="off">
+                    <option value="manual" <?= $favoriteDisplayOrder === 'manual' ? 'selected' : '' ?>><?= t('Manual') ?></option>
+                    <option value="asc" <?= $favoriteDisplayOrder === 'asc' ? 'selected' : '' ?>><?= t('A–Z') ?></option>
+                    <option value="desc" <?= $favoriteDisplayOrder === 'desc' ? 'selected' : '' ?>><?= t('Z–A') ?></option>
+                </select>
             </div>
         </div>
     </div>

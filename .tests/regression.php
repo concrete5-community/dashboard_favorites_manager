@@ -14,6 +14,7 @@ function scenario($name, callable $test)
 {
     global $passed;
     User::$items = [];
+    User::$settings = [];
     User::$registered = true;
     User::$rawConfig = null;
     User::$writes = 0;
@@ -160,6 +161,62 @@ scenario('move orphan up and down', function ($service) {
 scenario('name fallback', function ($service) {
     User::$items = [['pageID' => 1, 'name' => ' ']];
     check($service->getToolbarFavoriteLinks()[0]['name'] === 'Page 1', 'Missing toolbar label.');
+});
+scenario('display order preserves the manual list, selection keys and export', function ($service) {
+    Page::$pages[6] = new Page(6, '/dashboard/extra');
+    User::$items = [
+        ['pageID' => 1, 'name' => 'Page 10'],
+        ['pageID' => 3, 'name' => 'Private'],
+        ['pageID' => 2, 'name' => ''],
+        ['pageID' => 6, 'name' => 'alpha'],
+    ];
+    $original = User::$items;
+    $manual = $service->getManagerFavoriteLinks();
+    $export = $service->getDashboardFavoriteExportPayload()['favorites'];
+    check($service->getDisplayOrder() === 'manual' && User::$writes === 0, 'Manual must be the default without a write.');
+    check($service->setDisplayOrder('asc'), 'Ascending order rejected.');
+    $fresh = new DashboardFavoritesService(new stdClass(), '/dashboard/manager', new DashboardFavoriteNormalizer());
+    check(array_column($fresh->getManagerFavoriteLinks(), 'pageID') === [6, 2, 1, 3], 'Wrong A-Z order after reload.');
+    check(array_column($fresh->getToolbarFavoriteLinks(), 'pageID') === [6, 2, 1], 'Toolbar A-Z order or permissions changed.');
+    check($fresh->getManagerFavoriteLinks()[1]['selectionKey'] === $manual[2]['selectionKey'], 'Name fallback changed selection identity.');
+    check($fresh->getDashboardFavoriteExportPayload()['favorites'] === $export, 'Alphabetical view changed export.');
+    check($fresh->setDisplayOrder('desc'), 'Descending order rejected.');
+    check(array_column($fresh->getManagerFavoriteLinks(), 'pageID') === [3, 1, 2, 6], 'Wrong Z-A order.');
+    check(array_column($fresh->getToolbarFavoriteLinks(), 'pageID') === [1, 2, 6], 'Toolbar Z-A order diverged.');
+    check($fresh->setDisplayOrder('manual') && $fresh->getManagerFavoriteLinks() === $manual, 'Manual order was not restored.');
+    check(User::$items === $original && User::$writes === 3, 'Changing the display order rewrote favorites.');
+});
+scenario('equal names use the entire path regardless of depth', function ($service) {
+    Page::$pages[6] = new Page(6, '/dashboard/utenti');
+    Page::$pages[7] = new Page(7, '/dashboard/archivio/2026/report');
+    Page::$pages[8] = new Page(8, '/dashboard/archivio/2026/storico/annuale');
+    User::$items = [
+        ['pageID' => 8, 'name' => 'Report'],
+        ['pageID' => 6, 'name' => 'Report'],
+        ['pageID' => 7, 'name' => 'Report'],
+        ['pageID' => 1, 'name' => 'Zebra'],
+    ];
+    foreach (['asc' => [7, 8, 6, 1], 'desc' => [1, 6, 8, 7], 'manual' => [8, 6, 7, 1]] as $order => $expected) {
+        $service->setDisplayOrder($order);
+        check(array_column($service->getManagerFavoriteLinks(), 'pageID') === $expected, "Wrong table path order for $order.");
+        check(array_column($service->getToolbarFavoriteLinks(), 'pageID') === $expected, "Wrong toolbar path order for $order.");
+    }
+});
+scenario('new favorites join the alphabetical view and append to manual order', function ($service) {
+    User::$items = [['pageID' => 1, 'name' => 'Zebra']];
+    $service->setDisplayOrder('asc');
+    check($service->addCurrentUserDashboardPageFavorite(Page::$pages[2])['success'], 'Adding favorite failed.');
+    check(array_column($service->getManagerFavoriteLinks(), 'pageID') === [2, 1], 'New favorite was not sorted.');
+    check(array_column($service->getToolbarFavoriteLinks(), 'pageID') === [2, 1], 'New toolbar favorite was not sorted.');
+    $service->setDisplayOrder('manual');
+    check(array_column($service->getManagerFavoriteLinks(), 'pageID') === [1, 2], 'New favorite replaced manual order.');
+});
+scenario('invalid display order and guest writes are rejected', function ($service) {
+    User::$settings[DashboardFavoritesService::DISPLAY_ORDER_KEY] = 'unknown';
+    check($service->getDisplayOrder() === 'manual', 'Invalid saved order did not fall back to manual.');
+    check(!$service->setDisplayOrder('unknown') && !$service->setDisplayOrder(['asc']), 'Invalid display order accepted.');
+    User::$registered = false;
+    check(!$service->setDisplayOrder('asc') && User::$writes === 0, 'Guest or invalid order wrote settings.');
 });
 scenario('lookup cache within request', function ($service) {
     User::$items = [['url' => '/dashboard/current'], ['url' => '/dashboard/current'], ['pageID' => 2], ['pageID' => 2]];

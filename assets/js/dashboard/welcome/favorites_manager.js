@@ -1,5 +1,6 @@
 (function () {
     var OPTIONS_PANEL_STORAGE_KEY = 'dashboardFavoritesManager.optionsPanelVisible';
+    var favoriteDisplayOrder = 'manual';
     var dashboardPageSearchPages = null;
     var dashboardPageSearchLoading = false;
     var dashboardPageSearchCallbacks = [];
@@ -298,6 +299,10 @@
     }
 
     function setFavoritesReorderBusy(body, isBusy) {
+        var select = document.querySelector('[data-dashboard-favorites-order]');
+        if (select) {
+            select.disabled = isBusy;
+        }
         if (!body) {
             return;
         }
@@ -458,23 +463,32 @@
             + '<input type="checkbox" name="selected_favorites[]" value="' + escapeHtml(selectionKey) + '" class="dashboard-favorites-manager-checkbox" form="dashboard-favorites-manager-form" aria-label="' + escapeHtml(selectFavoriteText) + '">'
             + '</td>'
             + '<td class="dashboard-favorites-manager-position-cell" data-dashboard-favorites-position>' + position + '</td>'
-            + '<td class="dashboard-favorites-manager-sort-cell">'
-            + '<i class="fas fa-arrows-alt-v dashboard-favorites-manager-sort-handle" aria-hidden="true"></i>'
-            + '<span class="dashboard-favorites-manager-move-buttons">'
-            + '<button type="button" class="dashboard-favorites-manager-move-button" data-dashboard-favorites-move="up" title="' + escapeHtml(moveUpText) + '" aria-label="' + escapeHtml(moveUpText) + '">'
-            + '<i class="fas fa-chevron-up" aria-hidden="true"></i>'
-            + '</button>'
-            + '<button type="button" class="dashboard-favorites-manager-move-button" data-dashboard-favorites-move="down" title="' + escapeHtml(moveDownText) + '" aria-label="' + escapeHtml(moveDownText) + '">'
-            + '<i class="fas fa-chevron-down" aria-hidden="true"></i>'
-            + '</button>'
-            + '</span>'
-            + '</td>'
+            + (favoriteDisplayOrder === 'manual' ? buildFavoriteMoveCellHtml(moveUpText, moveDownText) : '')
             + '<td class="dashboard-favorites-manager-name-cell">' + escapeHtml(name) + '</td>'
             + '<td class="dashboard-favorites-manager-path-cell">' + pathCell + '</td>'
             + '</tr>';
     }
 
+    function buildFavoriteMoveCellHtml(moveUpText, moveDownText) {
+        moveUpText = escapeHtml(moveUpText);
+        moveDownText = escapeHtml(moveDownText);
+        return '<td class="dashboard-favorites-manager-sort-cell">'
+            + '<i class="fas fa-arrows-alt-v dashboard-favorites-manager-sort-handle" aria-hidden="true"></i>'
+            + '<span class="dashboard-favorites-manager-move-buttons">'
+            + '<button type="button" class="dashboard-favorites-manager-move-button" data-dashboard-favorites-move="up" title="' + moveUpText + '" aria-label="' + moveUpText + '">'
+            + '<i class="fas fa-chevron-up" aria-hidden="true"></i>'
+            + '</button>'
+            + '<button type="button" class="dashboard-favorites-manager-move-button" data-dashboard-favorites-move="down" title="' + moveDownText + '" aria-label="' + moveDownText + '">'
+            + '<i class="fas fa-chevron-down" aria-hidden="true"></i>'
+            + '</button>'
+            + '</span>'
+            + '</td>';
+    }
+
     function buildFavoritesTableHtml(favorites) {
+        var manual = favoriteDisplayOrder === 'manual';
+        var sortDirection = favoriteDisplayOrder === 'asc' ? 'ascending' : 'descending';
+        var nameSort = manual ? '' : ' aria-sort="' + sortDirection + '"';
         var rows = '';
         for (var i = 0; i < favorites.length; i++) {
             rows += buildFavoriteRowHtml(favorites[i], i + 1);
@@ -485,7 +499,7 @@
             + '<colgroup>'
             + '<col class="dashboard-favorites-manager-select-column">'
             + '<col class="dashboard-favorites-manager-position-column">'
-            + '<col class="dashboard-favorites-manager-sort-column">'
+            + (manual ? '<col class="dashboard-favorites-manager-sort-column">' : '')
             + '<col class="dashboard-favorites-manager-name-column">'
             + '<col class="dashboard-favorites-manager-path-column">'
             + '</colgroup>'
@@ -493,12 +507,12 @@
             + '<tr>'
             + '<th><input type="checkbox" id="dashboard-favorites-manager-select-all" aria-label="' + escapeHtml(getManagerText('data-dashboard-favorites-select-all-text')) + '"></th>'
             + '<th class="dashboard-favorites-manager-position-cell">' + escapeHtml(getManagerText('data-dashboard-favorites-position-heading')) + '</th>'
-            + '<th></th>'
-            + '<th class="dashboard-favorites-manager-name-cell">' + escapeHtml(getManagerText('data-dashboard-favorites-name-heading')) + '</th>'
+            + (manual ? '<th></th>' : '')
+            + '<th class="dashboard-favorites-manager-name-cell"' + nameSort + '>' + escapeHtml(getManagerText('data-dashboard-favorites-name-heading')) + '</th>'
             + '<th>' + escapeHtml(getManagerText('data-dashboard-favorites-path-heading')) + '</th>'
             + '</tr>'
             + '</thead>'
-            + '<tbody data-dashboard-favorites-sort-url="' + escapeHtml(getFavoritesReorderUrl()) + '" data-dashboard-favorites-sort-token="' + escapeHtml(getFavoritesReorderToken()) + '">'
+            + (manual ? '<tbody data-dashboard-favorites-sort-url="' + escapeHtml(getFavoritesReorderUrl()) + '">' : '<tbody>')
             + rows
             + '</tbody>'
             + '</table>';
@@ -532,9 +546,10 @@
         }
 
         updateRemoveState();
-        setupFavoritesSortableWhenReady(0);
-        syncFavoritesMoveMode();
-        updateMoveButtonState();
+        if (container.querySelector('[data-dashboard-favorites-sort-url]')) {
+            setupFavoritesSortableWhenReady(0);
+            syncFavoritesMoveMode();
+        }
     }
 
     function setDashboardPageResultFavoriteState(item, isFavorite) {
@@ -668,16 +683,14 @@
         });
     }
 
-    function postFavoriteRequest(body, data, onSuccess, onError) {
+    function postFavoriteRequest(data, onSuccess, onError) {
         if (!window.jQuery) {
+            onError();
             showConcreteError(getManagerText('data-dashboard-favorites-order-error'));
-            if (typeof onError === 'function') {
-                onError();
-            }
             return;
         }
 
-        data.append('ccm_token', body.getAttribute('data-dashboard-favorites-sort-token'));
+        data.append('ccm_token', getFavoritesReorderToken());
 
         window.jQuery.ajax({
             contentType: false,
@@ -685,40 +698,66 @@
             dataType: 'json',
             processData: false,
             type: 'POST',
-            url: body.getAttribute('data-dashboard-favorites-sort-url'),
+            url: getFavoritesReorderUrl(),
             success: function (json) {
+                if (!json || !json.success || !Array.isArray(json.favorites)
+                    || (data.has('display_order') && json.displayOrder !== data.get('display_order'))) {
+                    onError();
+                    showConcreteError(getJsonErrorMessage(json, getManagerText('data-dashboard-favorites-order-error')));
+                    return;
+                }
                 setFavoritesState(json, {
                     table: false,
                     pageSearch: false
                 });
-                if (typeof onSuccess === 'function') {
-                    onSuccess(json);
-                }
+                onSuccess(json);
             },
             error: function (xhr) {
+                onError(xhr);
                 showConcreteError(getAjaxErrorMessage(xhr, getManagerText('data-dashboard-favorites-order-error')));
-                if (typeof onError === 'function') {
-                    onError(xhr);
-                }
             }
         });
     }
 
-    function postFavoriteOrder(body, favoriteKeys, onSuccess, onError) {
+    function saveFavoriteDisplayOrder(select) {
+        var body = document.querySelector('[data-dashboard-favorites-sort-url]');
+        var data = new FormData();
+        data.append('display_order', select.value);
+        setFavoritesReorderBusy(body, true);
+        postFavoriteRequest(data, function (json) {
+            var selected = new Set(Array.from(document.querySelectorAll('.dashboard-favorites-manager-checkbox:checked'), function (checkbox) {
+                return checkbox.value;
+            }));
+            favoriteDisplayOrder = json.displayOrder;
+            setFavoritesReorderBusy(body, false);
+            renderFavoritesTable(json.favorites);
+            document.querySelectorAll('.dashboard-favorites-manager-checkbox').forEach(function (checkbox) {
+                checkbox.checked = selected.has(checkbox.value);
+            });
+            updateRemoveState();
+            select.focus();
+        }, function () {
+            select.value = favoriteDisplayOrder;
+            setFavoritesReorderBusy(body, false);
+            updateMoveButtonState();
+        });
+    }
+
+    function postFavoriteOrder(favoriteKeys, onSuccess, onError) {
         var data = new FormData();
         for (var i = 0; i < favoriteKeys.length; i++) {
             data.append('favorite_keys[]', favoriteKeys[i]);
         }
 
-        postFavoriteRequest(body, data, onSuccess, onError);
+        postFavoriteRequest(data, onSuccess, onError);
     }
 
-    function postFavoriteMove(body, favoriteKey, direction, onSuccess, onError) {
+    function postFavoriteMove(favoriteKey, direction, onSuccess, onError) {
         var data = new FormData();
         data.append('favorite_key', favoriteKey);
         data.append('direction', direction);
 
-        postFavoriteRequest(body, data, onSuccess, onError);
+        postFavoriteRequest(data, onSuccess, onError);
     }
 
     function showMovedRow(row) {
@@ -750,7 +789,7 @@
 
         updateFavoritePositions(body);
         setFavoritesReorderBusy(body, true);
-        postFavoriteMove(body, row.getAttribute('data-favorite-key'), direction, function () {
+        postFavoriteMove(row.getAttribute('data-favorite-key'), direction, function () {
             showMovedRow(row);
             setFavoritesReorderBusy(body, false);
             updateMoveButtonState();
@@ -891,7 +930,7 @@
                 window.jQuery(ui.item).css({left: '', top: '', position: ''});
                 updateFavoritePositions(body);
 
-                postFavoriteOrder(body, getFavoriteKeys(body), function () {
+                postFavoriteOrder(getFavoriteKeys(body), function () {
                     showMovedRow(ui.item[0]);
                     setFavoritesReorderBusy(body, false);
                     updateMoveButtonState();
@@ -1421,6 +1460,11 @@
     });
 
     document.addEventListener('change', function (event) {
+        if (event.target.matches('[data-dashboard-favorites-order]')) {
+            saveFavoriteDisplayOrder(event.target);
+            return;
+        }
+
         if (event.target.matches('[data-dashboard-favorites-import-file]')) {
             var fileName = document.querySelector('[data-dashboard-favorites-file-name]');
             var uploadButton = document.querySelector('[data-dashboard-favorites-upload]');
@@ -1642,6 +1686,10 @@
     function initDashboardFavoritesManager() {
         setupOverlayMessages();
         setupOptionsPanelToggle();
+        var order = document.querySelector('[data-dashboard-favorites-order]');
+        if (order) {
+            favoriteDisplayOrder = order.value;
+        }
         renderFavoritesTable(getInitialFavoriteItems());
         updateDashboardPageSearch();
         setupFavoritesMoveModeSync();
