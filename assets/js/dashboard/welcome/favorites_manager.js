@@ -60,7 +60,7 @@
             var parsed = JSON.parse(raw);
 
             return Array.isArray(parsed) ? parsed : [];
-        } catch (e) {
+        } catch {
             // Ignore malformed embedded state and start with an empty table.
             return [];
         }
@@ -169,7 +169,7 @@
             if (storedValue === '1') {
                 return true;
             }
-        } catch (e) {
+        } catch {
             // Storage can be unavailable; keep the panel closed in that case.
             return false;
         }
@@ -180,7 +180,7 @@
     function storeOptionsPanelVisible(isVisible) {
         try {
             window.localStorage.setItem(OPTIONS_PANEL_STORAGE_KEY, isVisible ? '1' : '0');
-        } catch (e) {
+        } catch {
             // Storage is only for UI preference, so failing silently is acceptable.
         }
     }
@@ -349,7 +349,7 @@
         if (window.jQuery && window.jQuery.fn && window.jQuery.fn.sortable && body.getAttribute('data-dashboard-favorites-sort-ready') === '1') {
             try {
                 window.jQuery(body).sortable(isBusy ? 'disable' : 'enable');
-            } catch (e) {
+            } catch {
                 // Sortable can already be detached during a table re-render.
             }
         }
@@ -437,7 +437,7 @@
 
         try {
             window.jQuery(body).sortable('destroy');
-        } catch (e) {
+        } catch {
             // Re-rendering the table should not fail because sortable was already detached.
         }
     }

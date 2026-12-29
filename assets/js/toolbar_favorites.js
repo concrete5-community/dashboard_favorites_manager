@@ -213,7 +213,7 @@
     function getKeepOpenOnPageChangeFlag() {
         try {
             return window.sessionStorage.getItem(keepOpenOnPageChangeKey) === '1';
-        } catch (e) {
+        } catch {
             return false;
         }
     }
@@ -221,7 +221,7 @@
     function setKeepOpenOnPageChangeFlag() {
         try {
             window.sessionStorage.setItem(keepOpenOnPageChangeKey, '1');
-        } catch (e) {
+        } catch {
             // Storage can be unavailable; direct navigation still works normally.
         }
     }
@@ -229,7 +229,7 @@
     function clearKeepOpenOnPageChangeFlag() {
         try {
             window.sessionStorage.removeItem(keepOpenOnPageChangeKey);
-        } catch (e) {
+        } catch {
             // Storage can be unavailable.
         }
     }
@@ -250,7 +250,7 @@
         }
         try {
             return new URL(link.href, window.location.href).origin === window.location.origin;
-        } catch (e) {
+        } catch {
             return false;
         }
     }
@@ -506,7 +506,7 @@
 
         try {
             path = new URL(path, window.location.href).pathname || path;
-        } catch (e) {
+        } catch {
             // Keep the original string when URL parsing is not possible.
         }
 
