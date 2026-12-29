@@ -762,23 +762,25 @@ class FavoritesManager extends DashboardPageController
     private function getToolbarClearCacheReturnUrl()
     {
         $referer = trim((string) $this->request->headers->get('referer'));
+        $parts = null;
         if ($referer !== '' && !preg_match('/[\x00-\x1F\x7F]/', $referer)) {
             $parts = parse_url($referer);
-            if (is_array($parts)) {
-                $host = (string) ($parts['host'] ?? '');
-                if ($host === '' || strcasecmp($host, (string) $this->request->getHost()) === 0) {
-                    $path = (string) ($parts['path'] ?? '/');
-                    if ($path !== '' && $path[0] === '/') {
-                        $query = isset($parts['query']) ? '?' . $parts['query'] : '';
-                        $fragment = isset($parts['fragment']) ? '#' . $parts['fragment'] : '';
-
-                        return $path . $query . $fragment;
-                    }
-                }
-            }
+        }
+        if (!is_array($parts)) {
+            return (string) \URL::to(self::DASHBOARD_PATH);
         }
 
-        return (string) \URL::to(self::DASHBOARD_PATH);
+        $host = (string) ($parts['host'] ?? '');
+        $path = (string) ($parts['path'] ?? '/');
+        $isLocal = $host === '' || strcasecmp($host, (string) $this->request->getHost()) === 0;
+        if (!$isLocal || !str_starts_with($path, '/')) {
+            return (string) \URL::to(self::DASHBOARD_PATH);
+        }
+
+        $query = isset($parts['query']) ? '?' . $parts['query'] : '';
+        $fragment = isset($parts['fragment']) ? '#' . $parts['fragment'] : '';
+
+        return $path . $query . $fragment;
     }
 
     private function getCurrentUserID()
