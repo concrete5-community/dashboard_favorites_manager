@@ -573,18 +573,16 @@ class DashboardFavoritesService
 
         $removed = 0;
         $filtered = $this->filterFavoriteItemsByPageID($this->getCurrentUserDashboardFavoriteItems(), (int) $pageID, $removed);
-        if ($removed <= 0) {
-            return [
-                'success' => false,
-                'message' => t('That dashboard page is not in your favorites.'),
-            ];
+        $success = $removed > 0;
+        if ($success) {
+            $this->saveCurrentUserDashboardFavoriteItems($filtered);
         }
 
-        $this->saveCurrentUserDashboardFavoriteItems($filtered);
-
         return [
-            'success' => true,
-            'message' => t('Removed "%s" from your dashboard favorites.', (string) $page->getCollectionName()),
+            'success' => $success,
+            'message' => $success
+                ? t('Removed "%s" from your dashboard favorites.', (string) $page->getCollectionName())
+                : t('That dashboard page is not in your favorites.'),
         ];
     }
 
@@ -619,19 +617,6 @@ class DashboardFavoritesService
             ];
         }
 
-        $submittedKeys = [];
-        foreach ($favoriteKeys as $favoriteKey) {
-            $favoriteKey = (string) $favoriteKey;
-            if ($favoriteKey === '' || isset($submittedKeys[$favoriteKey])) {
-                return [
-                    'success' => false,
-                    'message' => t('Invalid favorite order.'),
-                ];
-            }
-
-            $submittedKeys[$favoriteKey] = true;
-        }
-
         $favoritesByKey = [];
         foreach ($this->normalizer->flattenItems($items) as $item) {
             if (!$this->hasFavoriteSelectionIdentity($item)) {
@@ -642,8 +627,9 @@ class DashboardFavoritesService
         }
 
         $ordered = [];
-        foreach (array_keys($submittedKeys) as $selectionKey) {
-            if (!isset($favoritesByKey[$selectionKey])) {
+        foreach ($favoriteKeys as $selectionKey) {
+            $selectionKey = (string) $selectionKey;
+            if ($selectionKey === '' || !isset($favoritesByKey[$selectionKey])) {
                 return [
                     'success' => false,
                     'message' => t('Invalid favorite order.'),
@@ -651,12 +637,12 @@ class DashboardFavoritesService
             }
 
             $ordered[] = $favoritesByKey[$selectionKey];
+            // A repeated key must fail just like an unknown key.
+            unset($favoritesByKey[$selectionKey]);
         }
 
-        foreach ($favoritesByKey as $selectionKey => $item) {
-            if (!isset($submittedKeys[$selectionKey])) {
-                $ordered[] = $item;
-            }
+        foreach ($favoritesByKey as $item) {
+            $ordered[] = $item;
         }
 
         $this->saveCurrentUserDashboardFavoriteItems($ordered);
@@ -678,23 +664,18 @@ class DashboardFavoritesService
         }
 
         $favoriteKey = (string) $favoriteKey;
-        if ($favoriteKey === '' || !in_array($direction, ['up', 'down'], true)) {
-            return [
-                'success' => false,
-                'message' => t('Invalid favorite order.'),
-            ];
-        }
-
         $ordered = [];
         $currentIndex = null;
-        foreach ($this->normalizer->flattenItems($items) as $item) {
-            if (!$this->hasFavoriteSelectionIdentity($item)) {
-                continue;
-            }
+        if ($favoriteKey !== '' && in_array($direction, ['up', 'down'], true)) {
+            foreach ($this->normalizer->flattenItems($items) as $item) {
+                if (!$this->hasFavoriteSelectionIdentity($item)) {
+                    continue;
+                }
 
-            $ordered[] = $item;
-            if ($this->getFavoriteSelectionKeyFromItem($item) === $favoriteKey) {
-                $currentIndex = count($ordered) - 1;
+                $ordered[] = $item;
+                if ($this->getFavoriteSelectionKeyFromItem($item) === $favoriteKey) {
+                    $currentIndex = count($ordered) - 1;
+                }
             }
         }
 
@@ -706,17 +687,12 @@ class DashboardFavoritesService
         }
 
         $targetIndex = $direction === 'up' ? $currentIndex - 1 : $currentIndex + 1;
-        if (!isset($ordered[$targetIndex])) {
-            return [
-                'success' => true,
-                'message' => '',
-            ];
+        if (isset($ordered[$targetIndex])) {
+            $current = $ordered[$currentIndex];
+            $ordered[$currentIndex] = $ordered[$targetIndex];
+            $ordered[$targetIndex] = $current;
+            $this->saveCurrentUserDashboardFavoriteItems($ordered);
         }
-
-        $current = $ordered[$currentIndex];
-        $ordered[$currentIndex] = $ordered[$targetIndex];
-        $ordered[$targetIndex] = $current;
-        $this->saveCurrentUserDashboardFavoriteItems($ordered);
 
         return [
             'success' => true,
@@ -747,14 +723,13 @@ class DashboardFavoritesService
         return $favorites;
     }
 
-    private function getFavoritePage($pageID, $urlPath)
+    private function getFavoritePage($pageID, $urlPath): ?Page
     {
         if ($pageID > 0) {
             return $this->getPageByID($pageID);
         }
         if ($urlPath === null) {
-            // No usable page ID or dashboard URL: return null without a page lookup.
-            return;
+            return null;
         }
         if (!array_key_exists($urlPath, $this->pagePathCache)) {
             $this->pagePathCache[$urlPath] = Page::getByPath($urlPath);
@@ -763,11 +738,11 @@ class DashboardFavoritesService
         return $this->pagePathCache[$urlPath];
     }
 
-    private function getPageByID($pageID)
+    private function getPageByID($pageID): ?Page
     {
         $pageID = (int) $pageID;
         if ($pageID <= 0) {
-            return;
+            return null;
         }
 
         if (!array_key_exists($pageID, $this->pageCache)) {

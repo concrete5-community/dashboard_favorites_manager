@@ -133,7 +133,9 @@ class FavoritesManager extends DashboardPageController
             return $this->handleToggleDashboardPageResponse(false, t('No dashboard page selected.'));
         }
 
-        $result = $favorite ? $this->addDashboardPageFavorite($pageID) : $this->removeDashboardPageFavorite($pageID);
+        $result = $favorite
+            ? $this->addDashboardPageFavorite($pageID)
+            : $this->getDashboardFavoritesService()->removeCurrentUserDashboardPageFavorite($pageID);
 
         return $this->handleToggleDashboardPageResponse($result['success'], $result['message'] ?? '', [
             'favorite' => $favorite && $result['success'],
@@ -200,16 +202,12 @@ class FavoritesManager extends DashboardPageController
             'removed' => (int) $result['removed'],
             'favorites' => $service->getManagerFavoriteLinks(),
         ];
-        if ($result['removed'] > 0) {
-            return $this->handleRemoveFavoritesResponse(
-                true,
-                t('Removed %s dashboard favorites.', $result['removed']),
-                $data,
-                'success'
-            );
-        }
+        $success = $data['removed'] > 0;
+        $message = $success
+            ? t('Removed %s dashboard favorites.', $data['removed'])
+            : t('No matching dashboard favorites found.');
 
-        return $this->handleRemoveFavoritesResponse(false, t('No matching dashboard favorites found.'), $data);
+        return $this->handleRemoveFavoritesResponse($success, $message, $data, $success ? 'success' : 'warning');
     }
 
     public function export_favorites()
@@ -247,40 +245,40 @@ class FavoritesManager extends DashboardPageController
         $file = $this->request->files->get('favorites_file');
         if (!$file instanceof UploadedFile || !$file->isValid()) {
             $this->queueOverlayMessage('warning', t('Select a valid favorites export file.'));
-
-            return $this->redirectToManager();
-        }
-
-        if ((int) $file->getSize() > self::IMPORT_FILE_MAX_BYTES) {
+        } elseif ((int) $file->getSize() > self::IMPORT_FILE_MAX_BYTES) {
             $this->queueOverlayMessage('error', t('The selected file is too large. Maximum size is 64 KB.'));
-
-            return $this->redirectToManager();
+        } else {
+            $this->importFavoritesFile($file);
         }
 
+        return $this->redirectToManager();
+    }
+
+    private function importFavoritesFile(UploadedFile $file)
+    {
         $fileHelper = $this->app->make('helper/file');
         $contents = $fileHelper->getContents($file->getPathname());
         $payload = json_decode((string) $contents, true);
         if (json_last_error() !== JSON_ERROR_NONE || !is_array($payload)) {
             $this->queueOverlayMessage('error', t('The selected file is not a valid favorites export.'));
 
-            return $this->redirectToManager();
+            return;
         }
 
-        $payloadFavorites = $this->getDashboardFavoritesService()->getImportPayloadFavorites($payload);
+        $service = $this->getDashboardFavoritesService();
+        $payloadFavorites = $service->getImportPayloadFavorites($payload);
         if (empty($payloadFavorites['success'])) {
             $this->queueOverlayMessage('error', (string) ($payloadFavorites['message'] ?? ''));
 
-            return $this->redirectToManager();
+            return;
         }
 
-        $this->storeImportReport($this->getDashboardFavoritesService()->importDashboardFavorites(
+        $this->storeImportReport($service->importDashboardFavorites(
             $payloadFavorites['favorites'],
             function (Page $page) {
                 return $this->isSearchableDashboardPage($page) && $this->canViewDashboardPage($page);
             }
         ));
-
-        return $this->redirectToManager();
     }
 
     public function reorder_favorites()
@@ -341,21 +339,19 @@ class FavoritesManager extends DashboardPageController
         return $this->app->make(PackageService::class)->getClass('dashboard_favorites_manager');
     }
 
-    private function getPendingPackageUpdate($packageController)
+    private function getPendingPackageUpdate($packageController): ?array
     {
         $availableVersion = (string) $packageController->getPackageVersion();
         if ($availableVersion === '') {
-            return;
+            return null;
         }
 
         $packageEntity = $this->app->make(PackageService::class)->getByHandle($packageController->getPackageHandle());
-        if (!$packageEntity || !$packageEntity->isPackageInstalled()) {
-            return;
-        }
-
-        $installedVersion = (string) $packageEntity->getPackageVersion();
+        $installedVersion = $packageEntity && $packageEntity->isPackageInstalled()
+            ? (string) $packageEntity->getPackageVersion()
+            : '';
         if ($installedVersion === '' || !version_compare($availableVersion, $installedVersion, '>')) {
-            return;
+            return null;
         }
 
         $permissions = new Checker();
@@ -491,11 +487,6 @@ class FavoritesManager extends DashboardPageController
         return $this->getDashboardFavoritesService()->addCurrentUserDashboardPageFavorite($page);
     }
 
-    private function removeDashboardPageFavorite($pageID)
-    {
-        return $this->getDashboardFavoritesService()->removeCurrentUserDashboardPageFavorite($pageID);
-    }
-
     private function storeImportReport(array $report)
     {
         try {
@@ -506,7 +497,7 @@ class FavoritesManager extends DashboardPageController
         }
     }
 
-    private function pullImportReport()
+    private function pullImportReport(): ?array
     {
         try {
             $session = $this->app->make('session');
@@ -516,7 +507,7 @@ class FavoritesManager extends DashboardPageController
             return is_array($report) ? $report : null;
         } catch (\Throwable $e) {
             // Import reports are optional UI feedback; missing session data is harmless.
-            return;
+            return null;
         }
     }
 
@@ -591,21 +582,13 @@ class FavoritesManager extends DashboardPageController
         }
 
         $parentPath = $this->getDashboardParentPath($path);
-        if ($parentPath === '' || $parentPath === $path) {
-            return true;
+        if ($parentPath !== '' && $parentPath !== $path) {
+            $parentPage = Page::getByPath($parentPath);
+            $segment = basename($path);
+            if ($this->getDashboardFavoriteNormalizer()->isDashboardPage($parentPage) && $segment !== '') {
+                $this->dashboardDirectTargetCache[$path] = !$this->parentDashboardControllerHandlesSegment($parentPage, $segment);
+            }
         }
-
-        $parentPage = Page::getByPath($parentPath);
-        if (!$this->getDashboardFavoriteNormalizer()->isDashboardPage($parentPage)) {
-            return true;
-        }
-
-        $segment = basename($path);
-        if ($segment === '') {
-            return true;
-        }
-
-        $this->dashboardDirectTargetCache[$path] = !$this->parentDashboardControllerHandlesSegment($parentPage, $segment);
 
         return $this->dashboardDirectTargetCache[$path];
     }
@@ -653,25 +636,23 @@ class FavoritesManager extends DashboardPageController
             $controller = $parentPage->getPageController();
         } catch (\Throwable $e) {
             // If the parent controller cannot load, treat the segment as unsupported.
-            return false;
+            $controller = null;
         }
 
-        if (!is_object($controller)) {
-            return false;
-        }
+        if (is_object($controller)) {
+            $normalizedSegment = str_replace('-', '_', $segment);
+            $methods = array_unique([
+                $segment,
+                $normalizedSegment,
+                $segment . '_page',
+                $normalizedSegment . '_page',
+            ]);
 
-        $normalizedSegment = str_replace('-', '_', $segment);
-        $methods = array_unique([
-            $segment,
-            $normalizedSegment,
-            $segment . '_page',
-            $normalizedSegment . '_page',
-        ]);
-
-        foreach ($methods as $method) {
-            if ($this->isPublicDashboardControllerAction($controller, $method)) {
-                $this->dashboardParentActionCache[$cacheKey] = true;
-                break;
+            foreach ($methods as $method) {
+                if ($this->isPublicDashboardControllerAction($controller, $method)) {
+                    $this->dashboardParentActionCache[$cacheKey] = true;
+                    break;
+                }
             }
         }
 

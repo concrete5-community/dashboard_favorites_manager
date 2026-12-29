@@ -40,35 +40,18 @@ class DashboardFavoriteNormalizer
             return '/';
         }
 
-        if (str_starts_with($path, $basePath . '/')) {
-            return substr($path, strlen($basePath));
-        }
-
-        return $path;
+        return str_starts_with($path, $basePath . '/') ? substr($path, strlen($basePath)) : $path;
     }
 
     public function sanitizeFavoriteUrl($url)
     {
         $url = trim((string) $url);
-        if ($url === '' || preg_match('/[\x00-\x1F\x7F]/', $url)) {
-            return;
-        }
+        $invalid = $url === ''
+            || preg_match('/[\x00-\x1F\x7F]/', $url)
+            || preg_match('/^(?:javascript|data|vbscript):/i', $url);
+        $path = $invalid ? '' : $this->normalizeUrlPath($url);
 
-        if (preg_match('/^(?:javascript|data|vbscript):/i', $url)) {
-            return;
-        }
-
-        $parts = parse_url($url);
-        if ($parts === false) {
-            return;
-        }
-
-        $path = $this->normalizeUrlPath($url);
-        if ($path !== '/dashboard' && !str_starts_with($path, '/dashboard/')) {
-            return;
-        }
-
-        return $path;
+        return $path === '/dashboard' || str_starts_with($path, '/dashboard/') ? $path : null;
     }
 
     public function getDashboardFavoriteUrlFromPath($path)
