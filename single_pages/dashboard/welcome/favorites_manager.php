@@ -67,6 +67,7 @@ if ($initialFavoriteLinksJson === false) {
     data-dashboard-favorite-add-text="<?= h(t('Add to favorites')) ?>"
     data-dashboard-favorite-remove-text="<?= h(t('Remove from favorites')) ?>"
     data-dashboard-page-open-text="<?= h(t('Open page')) ?>"
+    data-dashboard-favorite-open-new-tab-text="<?= h(t('Open in new tab')) ?>"
     data-dashboard-favorite-dismiss-text="<?= h(t('Dismiss message')) ?>"
     data-dashboard-favorites-empty-text="<?= h(t('The favorites list is empty.')) ?>"
     data-dashboard-favorites-remove-error="<?= h(t('Unable to remove dashboard favorites.')) ?>"

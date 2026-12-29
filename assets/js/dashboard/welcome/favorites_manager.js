@@ -466,6 +466,21 @@
             + '</div>';
     }
 
+    function buildFavoritePathHtml(url, displayPath) {
+        if (!url) {
+            return escapeHtml(displayPath);
+        }
+
+        var href = escapeHtml(url);
+        var label = getManagerText('data-dashboard-favorite-open-new-tab-text');
+        return '<span class="dashboard-favorites-manager-path-links">'
+            + '<a href="' + href + '" class="dashboard-favorites-manager-path-link">' + escapeHtml(displayPath) + '</a>'
+            + '<a href="' + href + '" class="dashboard-favorites-manager-open-new-tab" target="_blank" rel="noopener noreferrer"'
+            + ' title="' + escapeHtml(label) + '" aria-label="' + escapeHtml(label + ' ' + displayPath) + '">'
+            + '<i class="fas fa-arrow-up" aria-hidden="true"></i></a>'
+            + '</span>';
+    }
+
     function buildFavoriteRowHtml(favorite, position) {
         var selectionKey = favorite && favorite.selectionKey ? String(favorite.selectionKey) : '';
         var name = favorite && favorite.name ? String(favorite.name) : '';
@@ -477,9 +492,7 @@
         });
         var moveUpText = getManagerText('data-dashboard-favorites-move-up-text');
         var moveDownText = getManagerText('data-dashboard-favorites-move-down-text');
-        var pathCell = url
-            ? '<a href="' + escapeHtml(url) + '" class="dashboard-favorites-manager-path-link">' + escapeHtml(displayPath) + '</a>'
-            : escapeHtml(displayPath);
+        var pathCell = buildFavoritePathHtml(url, displayPath);
         if (favorite && favorite.isUnavailable) {
             pathCell += ' <span class="text-muted">(' + escapeHtml(getManagerText('data-dashboard-favorite-unavailable-text')) + ')</span>';
         }

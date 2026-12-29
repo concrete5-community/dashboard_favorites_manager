@@ -27,7 +27,12 @@
                 assert(await rows().count() === 5, `${context}: missing rows`);
                 assert(await unavailableRows().count() === 3, `${context}: missing unavailable labels`);
                 assert(await unavailableRows().locator('a').count() === 0, `${context}: orphan is clickable`);
-                assert(await rows().first().locator('a').getAttribute('href') === 'https://example.test/index.php/dashboard/current', `${context}: stale URL`);
+                const pathLink = rows().first().locator('.dashboard-favorites-manager-path-link');
+                const arrow = rows().first().getByRole('link', {name: 'Open in new tab /dashboard/current', exact: true});
+                assert(await pathLink.getAttribute('href') === 'https://example.test/index.php/dashboard/current', `${context}: stale URL`);
+                assert(await pathLink.getAttribute('target') === null, `${context}: normal link changed target`);
+                assert(await arrow.isVisible() && await arrow.getAttribute('href') === await pathLink.getAttribute('href'), `${context}: missing or mismatched arrow`);
+                assert(await arrow.getAttribute('target') === '_blank' && await arrow.getAttribute('rel') === 'noopener noreferrer', `${context}: incorrect new-tab attributes`);
                 assert(await toolbarRows().count() === 2, `${context}: toolbar includes orphans`);
                 assert(await page.locator('.dashboard-favorites-manager-table img, .dashboard-favorites-manager-table script').count() === 0, `${context}: stored markup executed`);
                 assert(await page.evaluate(() => !window.fixtureXss), `${context}: XSS marker set`);
@@ -62,6 +67,7 @@
                     detail: {favorites: window.fixtureRows}
                 })));
                 assert(await unavailableRows().locator('a').count() === 0 && await unavailableRows().count() === 3, `${context}: table refresh restored orphan links`);
+                assert(await rows().locator('a[target="_blank"]').count() === 2, `${context}: table refresh lost new-tab links`);
             }
         }
 

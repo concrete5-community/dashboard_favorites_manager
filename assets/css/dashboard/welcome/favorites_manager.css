@@ -131,8 +131,29 @@
     width: auto;
 }
 
+.dashboard-favorites-manager-path-links {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.25rem;
+    max-width: 100%;
+}
+
 .dashboard-favorites-manager-path-link {
+    min-width: 0;
     overflow-wrap: anywhere;
+}
+
+.dashboard-favorites-manager-open-new-tab {
+    align-items: center;
+    display: inline-flex;
+    flex: none;
+    justify-content: center;
+    min-height: 1.5rem;
+    min-width: 1.5rem;
+}
+
+.dashboard-favorites-manager-open-new-tab .fa-arrow-up {
+    transform: rotate(45deg);
 }
 
 .dashboard-favorites-manager-sort-cell {
@@ -857,9 +878,9 @@ html.dashboard-favorites-manager-options-panel-initializing [data-dashboard-favo
         padding-top: 0.2rem !important;
     }
 
-    .dashboard-favorites-manager-path-link {
-        display: block;
-        overflow-wrap: anywhere;
+    .dashboard-favorites-manager-open-new-tab {
+        min-height: 2rem;
+        min-width: 2rem;
     }
 
     .dashboard-favorites-manager-move-buttons {

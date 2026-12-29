@@ -40,7 +40,7 @@ php -S 127.0.0.1:8765 -t .
 
 Run the function in `browser_smoke.js` with a Playwright `page`, or pass this file to the Playwright connector's `browser_run_code_unsafe` tool. The fixture URL is `http://127.0.0.1:8765/.tests/smoke_fixture.php`. Stop the local server afterwards.
 
-The smoke makes 94 assertions across desktop/mobile and light/dark modes. It checks rendering, escaping stored markup, selection, removal confirmation/cancellation, toolbar refresh, mobile move, empty states, and recovery from removal/reorder errors. It uses real jQuery; AJAX endpoint responses are mocked by Playwright. It does not load Concrete's full theme or exercise desktop jQuery UI drag-and-drop.
+The smoke covers desktop/mobile and light/dark modes. It checks rendering, same-tab and new-tab links, escaping stored markup, selection, removal confirmation/cancellation, toolbar refresh, mobile move, empty states, and recovery from removal/reorder errors. It uses real jQuery; AJAX endpoint responses are mocked by Playwright. It does not load Concrete's full theme or exercise desktop jQuery UI drag-and-drop.
 
 ## CMS integration
 

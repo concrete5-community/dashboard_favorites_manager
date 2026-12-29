@@ -51,6 +51,7 @@ After installation, open Dashboard > Welcome > Dashboard Favorites Manager to ma
 
 - Manage your Concrete CMS dashboard favorites on a dedicated page
 - Add favorites or select one or more favorites to remove
+- Open a favorite in a new tab using the arrow beside its path
 - Collapse or expand the options panel. It remembers your preference
 
 ### Favorites order
