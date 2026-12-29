@@ -535,7 +535,7 @@
         }
 
         return buildFavoriteTableActionsHtml()
-            + '<table class="table table-sm table-striped table-hover dashboard-favorites-manager-table">'
+            + '<table class="table table-sm table-striped dashboard-favorites-manager-table">'
             + '<colgroup>'
             + '<col class="dashboard-favorites-manager-select-column">'
             + '<col class="dashboard-favorites-manager-position-column">'

@@ -11,6 +11,10 @@
     const baseUrl = 'http://127.0.0.1:8765/.tests/smoke_fixture.php';
     const rows = () => page.locator('tr[data-favorite-key]');
     const toolbarRows = () => page.locator('.dashboard-favorites-toolbar-link-row');
+    const arrowStyle = link => link.evaluate(el => {
+        const style = getComputedStyle(el);
+        return {background: style.backgroundColor, color: style.color};
+    });
     const unavailableRows = () => rows().filter({hasText: 'Page unavailable'});
 
     try {
@@ -33,6 +37,31 @@
                 assert(await pathLink.getAttribute('target') === null, `${context}: normal link changed target`);
                 assert(await arrow.isVisible() && await arrow.getAttribute('href') === await pathLink.getAttribute('href'), `${context}: missing or mismatched arrow`);
                 assert(await arrow.getAttribute('target') === '_blank' && await arrow.getAttribute('rel') === 'noopener noreferrer', `${context}: incorrect new-tab attributes`);
+                const rowBackground = () => rows().first().evaluate(async row => {
+                    await Promise.all(row.getAnimations({subtree: true}).map(animation => animation.finished));
+                    return Array.from(row.cells, cell => getComputedStyle(cell).backgroundColor);
+                });
+                await page.mouse.move(1, 1);
+                const idle = await rowBackground();
+                await pathLink.hover();
+                const highlighted = await rowBackground();
+                assert(highlighted.every((color, i) => color !== idle[i]), `${context}: hovering the path did not highlight the row`);
+                await arrow.hover({position: {x: 2, y: 2}});
+                assert((await rowBackground()).every((color, i) => color === idle[i]), `${context}: arrow hover highlighted the row`);
+                const managerHover = await arrowStyle(arrow);
+                const managerLine = await arrow.evaluate(el => getComputedStyle(el.parentElement).boxShadow);
+                assert(managerLine === 'none', `${context}: arrow hover added a line under the manager path`);
+                const area = await arrow.evaluate(el => {
+                    const rect = el.getBoundingClientRect();
+                    const cell = el.closest('td').getBoundingClientRect();
+                    return {
+                        gap: rect.left - el.previousElementSibling.getBoundingClientRect().right,
+                        square: Math.abs(rect.width - rect.height) < 1,
+                        fullHeight: Math.abs(rect.top - cell.top) <= 1 && Math.abs(rect.bottom - cell.bottom) <= 1
+                    };
+                });
+                assert(area.gap === 10, `${context}: incorrect gap between path and arrow`);
+                assert(area.square && area.fullHeight, `${context}: arrow should fill the height of the path cell`);
                 assert(await toolbarRows().count() === 2, `${context}: toolbar includes orphans`);
                 assert(await page.locator('.dashboard-favorites-manager-table img, .dashboard-favorites-manager-table script').count() === 0, `${context}: stored markup executed`);
                 assert(await page.evaluate(() => !window.fixtureXss), `${context}: XSS marker set`);
@@ -59,6 +88,11 @@
                 assert(await page.locator('.dashboard-favorites-toolbar-link-primary').count() === 2, `${context}: wrong menu links`);
                 const newTab = page.locator('[data-dashboard-favorites-toolbar-open-new-tab]').first();
                 assert(await newTab.getAttribute('target') === '_blank' && (await newTab.getAttribute('rel')).includes('noopener'), `${context}: new-tab behavior changed`);
+                await newTab.hover();
+                const menuHover = await arrowStyle(newTab);
+                const menuLine = await newTab.evaluate(el => getComputedStyle(el.previousElementSibling).boxShadow);
+                assert(managerHover.background === menuHover.background && managerHover.color === menuHover.color, `${context}: arrow hover differs from the star menu`);
+                assert(menuLine !== 'none', `${context}: star menu lost its hover line`);
                 await star.click();
                 assert(await star.getAttribute('aria-expanded') === 'false', `${context}: toolbar did not close`);
                 await page.evaluate(() => window.DashboardFavoritesManagerToolbarUpdate(window.fixtureRows));

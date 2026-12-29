@@ -17,6 +17,8 @@
     --dfm-border-subtle-color: #edf0f2;
     --dfm-hover-bg: #ebf5fb;
     --dfm-highlight-bg: #d2eafa;
+    --dfm-favorite-link-icon-color: var(--dfm-search-muted-color);
+    --dfm-favorite-link-icon-hover-color: var(--dfm-primary);
     --dfm-moved-bg: #e7f1ff;
     --dfm-placeholder-bg: #f4f8fb;
 
@@ -39,6 +41,8 @@
     --dfm-border-subtle-color: #3d444a;
     --dfm-hover-bg: #1c1c1c;
     --dfm-highlight-bg: #424f5b;
+    --dfm-favorite-link-icon-color: var(--dfm-primary);
+    --dfm-favorite-link-icon-hover-color: #bbb;
     --dfm-moved-bg: #263c57;
     --dfm-placeholder-bg: #2b3035;
 }
@@ -63,6 +67,10 @@
     flex: 0 0 auto;
 }
 
+.dashboard-favorites-manager-table {
+    --dfm-cell-padding-y: 0.545rem;
+}
+
 .dashboard-favorites-manager-table td {
     overflow-wrap: anywhere;
     transition: background-color 220ms ease, box-shadow 220ms ease;
@@ -71,8 +79,7 @@
 
 .dashboard-favorites-manager-table th,
 .dashboard-favorites-manager-table td {
-    padding-bottom: 0.545rem;
-    padding-top: 0.545rem;
+    padding-block: var(--dfm-cell-padding-y);
 }
 
 .dashboard-favorites-manager label[for="dashboard-favorites-manager-order"],
@@ -133,23 +140,38 @@
 
 .dashboard-favorites-manager-path-links {
     align-items: center;
-    display: inline-flex;
-    gap: 0.25rem;
-    max-width: 100%;
+    display: flex;
+    gap: 0.625rem;
+    height: 100%;
 }
 
 .dashboard-favorites-manager-path-link {
+    margin-block: var(--dfm-cell-padding-y);
     min-width: 0;
     overflow-wrap: anywhere;
 }
 
 .dashboard-favorites-manager-open-new-tab {
     align-items: center;
+    aspect-ratio: 1;
     display: inline-flex;
     flex: none;
+    height: 100%;
     justify-content: center;
+    max-width: 4.5rem;
     min-height: 1.5rem;
     min-width: 1.5rem;
+}
+
+.dashboard-favorites-manager .dashboard-favorites-manager-open-new-tab {
+    color: var(--dfm-favorite-link-icon-color);
+    text-decoration: none;
+}
+
+.dashboard-favorites-manager .dashboard-favorites-manager-open-new-tab:hover,
+.dashboard-favorites-manager .dashboard-favorites-manager-open-new-tab:focus-visible {
+    background-color: var(--dfm-highlight-bg);
+    color: var(--dfm-favorite-link-icon-hover-color);
 }
 
 .dashboard-favorites-manager-open-new-tab .fa-arrow-up {
@@ -218,9 +240,13 @@
     box-shadow: inset 0 0 0 9999px rgba(74, 144, 226, 0.08);
 }
 
-.dashboard-favorites-manager-table.table-hover tbody tr:hover td {
+.dashboard-favorites-manager-table tbody tr:has(.dashboard-favorites-manager-open-new-tab:hover) td {
+    transition: none;
+}
+
+.dashboard-favorites-manager-table tbody tr:hover:not(:has(.dashboard-favorites-manager-open-new-tab:hover)) td {
     --bs-table-accent-bg: var(--dfm-hover-bg);
-    --bs-table-hover-bg: var(--dfm-hover-bg);
+    --bs-table-bg-state: var(--dfm-hover-bg);
     background-color: var(--dfm-hover-bg);
 }
 
@@ -713,6 +739,14 @@ html.dashboard-favorites-manager-options-panel-initializing [data-dashboard-favo
     margin-bottom: 0;
 }
 
+@media (min-width: 576px) {
+    .dashboard-favorites-manager-table td.dashboard-favorites-manager-path-cell:has(.dashboard-favorites-manager-path-links) {
+        /* Table cells grow to the row height. A definite minimum lets the links use 100%. */
+        height: 1px;
+        padding-block: 0;
+    }
+}
+
 @media (min-width: 1200px) {
     .dashboard-favorites-manager-sort-column {
         width: 2rem;
@@ -729,6 +763,8 @@ html.dashboard-favorites-manager-options-panel-initializing [data-dashboard-favo
 
 @media (max-width: 1199.98px) {
     .dashboard-favorites-manager-table {
+        --dfm-cell-padding-y: 0.3rem;
+
         table-layout: fixed;
         width: 100%;
     }
@@ -765,10 +801,8 @@ html.dashboard-favorites-manager-options-panel-initializing [data-dashboard-favo
 
     .dashboard-favorites-manager-table th,
     .dashboard-favorites-manager-table td {
-        padding-bottom: 0.3rem;
         padding-left: 0.35rem;
         padding-right: 0.35rem;
-        padding-top: 0.3rem;
     }
 
 }
@@ -812,6 +846,8 @@ html.dashboard-favorites-manager-options-panel-initializing [data-dashboard-favo
     }
 
     .dashboard-favorites-manager-table {
+        --dfm-cell-padding-y: 0;
+
         border-collapse: separate;
         border-spacing: 0;
         display: block;
