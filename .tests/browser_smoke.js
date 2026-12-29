@@ -16,6 +16,20 @@
         return {background: style.backgroundColor, color: style.color};
     });
     const unavailableRows = () => rows().filter({hasText: 'Page unavailable'});
+    const arrowAreas = () => rows().locator('.dashboard-favorites-manager-open-new-tab').evaluateAll(links => {
+        return links.map(el => {
+            const rect = el.getBoundingClientRect();
+            const cell = el.closest('td').getBoundingClientRect();
+            const path = el.previousElementSibling.getBoundingClientRect();
+            return {
+                center: rect.left + rect.width / 2,
+                height: rect.height,
+                gap: rect.left - path.right,
+                square: Math.abs(rect.width - rect.height) < 1,
+                fullHeight: Math.abs(rect.top - cell.top) <= 1 && Math.abs(rect.bottom - cell.bottom) <= 1
+            };
+        });
+    });
 
     try {
         for (const width of [1280, 390]) {
@@ -51,17 +65,10 @@
                 const managerHover = await arrowStyle(arrow);
                 const managerLine = await arrow.evaluate(el => getComputedStyle(el.parentElement).boxShadow);
                 assert(managerLine === 'none', `${context}: arrow hover added a line under the manager path`);
-                const area = await arrow.evaluate(el => {
-                    const rect = el.getBoundingClientRect();
-                    const cell = el.closest('td').getBoundingClientRect();
-                    return {
-                        gap: rect.left - el.previousElementSibling.getBoundingClientRect().right,
-                        square: Math.abs(rect.width - rect.height) < 1,
-                        fullHeight: Math.abs(rect.top - cell.top) <= 1 && Math.abs(rect.bottom - cell.bottom) <= 1
-                    };
-                });
-                assert(area.gap === 10, `${context}: incorrect gap between path and arrow`);
-                assert(area.square && area.fullHeight, `${context}: arrow should fill the height of the path cell`);
+                const areas = await arrowAreas();
+                assert(areas.length === 2 && Math.abs(areas[0].center - areas[1].center) < 1, `${context}: misaligned arrows`);
+                assert(Math.min(...areas.map(area => area.gap)) === 10, `${context}: incorrect minimum arrow gap`);
+                assert(areas[0].square && areas.every(area => area.fullHeight), `${context}: arrow should fill the height of the path cell`);
                 assert(await toolbarRows().count() === 2, `${context}: toolbar includes orphans`);
                 assert(await page.locator('.dashboard-favorites-manager-table img, .dashboard-favorites-manager-table script').count() === 0, `${context}: stored markup executed`);
                 assert(await page.evaluate(() => !window.fixtureXss), `${context}: XSS marker set`);
@@ -97,11 +104,22 @@
                 assert(await star.getAttribute('aria-expanded') === 'false', `${context}: toolbar did not close`);
                 await page.evaluate(() => window.DashboardFavoritesManagerToolbarUpdate(window.fixtureRows));
                 assert(await toolbarRows().count() === 2, `${context}: refresh restored orphan links`);
+                await page.evaluate(() => {
+                    const favorites = window.fixtureRows.map((row, index) => index === 1
+                        ? {...row, path: '/dashboard/system/registration/password_requirements'}
+                        : row);
+                    window.dispatchEvent(new CustomEvent('dashboardFavoritesManager:favoritesChanged', {detail: {favorites}}));
+                });
+                assert(await unavailableRows().locator('a').count() === 0 && await unavailableRows().count() === 3, `${context}: table refresh restored orphan links`);
+                assert(await rows().locator('a[target="_blank"]').count() === 2, `${context}: table refresh lost new-tab links`);
+                const [short, longest] = await arrowAreas();
+                assert(longest.fullHeight && (width < 576 ? longest.height > short.height : longest.square), `${context}: unexpected path wrapping`);
+                assert(longest.gap === 10 && Math.abs(short.center - longest.center) < 1, `${context}: longest path did not align arrows`);
+                assert(longest.center > areas[0].center, `${context}: arrow column did not expand`);
                 await page.evaluate(() => window.dispatchEvent(new CustomEvent('dashboardFavoritesManager:favoritesChanged', {
                     detail: {favorites: window.fixtureRows}
                 })));
-                assert(await unavailableRows().locator('a').count() === 0 && await unavailableRows().count() === 3, `${context}: table refresh restored orphan links`);
-                assert(await rows().locator('a[target="_blank"]').count() === 2, `${context}: table refresh lost new-tab links`);
+                assert((await arrowAreas())[0].center === areas[0].center, `${context}: arrow column did not shrink`);
             }
         }
 

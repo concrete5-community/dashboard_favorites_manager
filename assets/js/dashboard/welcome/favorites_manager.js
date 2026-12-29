@@ -558,6 +558,21 @@
             + '</table>';
     }
 
+    function alignFavoriteArrows() {
+        var table = document.querySelector('.dashboard-favorites-manager-table');
+        if (!table) {
+            return;
+        }
+
+        // Measure the rendered paths, gap and arrow before limiting them to the cell.
+        table.style.setProperty('--dfm-path-links-width', 'max-content');
+        var width = 0;
+        table.querySelectorAll('.dashboard-favorites-manager-path-links').forEach(function (links) {
+            width = Math.max(width, links.getBoundingClientRect().width);
+        });
+        table.style.setProperty('--dfm-path-links-width', width ? 'min(100%, ' + width + 'px)' : '100%');
+    }
+
     function renderFavoritesTable(favorites) {
         var container = getFavoritesTableContainer();
         if (!container) {
@@ -587,6 +602,7 @@
             );
         } else {
             container.insertAdjacentHTML('beforeend', buildFavoritesTableHtml(favorites));
+            alignFavoriteArrows();
         }
 
         updateRemoveState();
@@ -914,7 +930,10 @@
 
     function setupFavoritesMoveModeSync() {
         var resizeTimer;
+        var alignmentFrame;
         window.addEventListener('resize', function () {
+            window.cancelAnimationFrame(alignmentFrame);
+            alignmentFrame = window.requestAnimationFrame(alignFavoriteArrows);
             window.clearTimeout(resizeTimer);
             resizeTimer = window.setTimeout(syncFavoritesMoveMode, 120);
         });
@@ -1738,6 +1757,9 @@
             favoriteDisplayOrder = order.value;
         }
         renderFavoritesTable(getInitialFavoriteItems());
+        if (document.fonts) {
+            document.fonts.ready.then(alignFavoriteArrows);
+        }
         updateDashboardPageSearch();
         setupFavoritesMoveModeSync();
         window.addEventListener('dashboardFavoritesManager:favoritesChanged', handleToolbarFavoritesChanged);

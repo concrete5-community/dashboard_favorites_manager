@@ -42,7 +42,7 @@ $overlayMessages = [];
 <style>
 body { font: 16px Arial, sans-serif; padding: 16px; color: #222; background: #fff; }
 body[data-theme=dark] { color: #ddd; background: #20242a; }
-table { width: 100%; border-collapse: collapse; } td, th { padding: 8px; text-align: left; border-bottom: 1px solid #888; }
+table { width: 100%; border-collapse: collapse; line-height: 1.5; } td, th { padding: 8px; text-align: left; border-bottom: 1px solid #888; }
 .text-muted { color: #777; } .card { border: 1px solid #888; padding: 12px; margin: 12px 0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 .ccm-toolbar-item-list { display: flex; list-style: none; justify-content: flex-end; }

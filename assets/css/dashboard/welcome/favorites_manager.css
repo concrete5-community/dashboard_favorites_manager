@@ -143,6 +143,7 @@
     display: flex;
     gap: 0.625rem;
     height: 100%;
+    inline-size: var(--dfm-path-links-width, 100%);
 }
 
 .dashboard-favorites-manager-path-link {
@@ -153,11 +154,12 @@
 
 .dashboard-favorites-manager-open-new-tab {
     align-items: center;
-    aspect-ratio: 1;
     display: inline-flex;
-    flex: none;
+    /* Keep the arrow column aligned even when a path wraps onto several lines. */
+    flex: 0 0 max(2rem, calc(1lh + 2 * var(--dfm-cell-padding-y)));
     height: 100%;
     justify-content: center;
+    margin-inline-start: auto;
     max-width: 4.5rem;
     min-height: 1.5rem;
     min-width: 1.5rem;
