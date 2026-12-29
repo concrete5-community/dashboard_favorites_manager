@@ -64,65 +64,90 @@ class ToolbarManager
                 return;
             }
 
-            $toolbarConfig = [
-                'enabled' => true,
-                'favoritesEnabled' => $favoritesEnabled,
-                'favorites' => $favoritesEnabled ? $this->favoritesService->getToolbarFavoriteLinks() : [],
-                'currentPageID' => (int) $view->getCollectionObject()->getCollectionID(),
-                'toolbarTooltips' => (bool) $this->app->make('config')->get('concrete.accessibility.toolbar_tooltips') && $this->settings->isTooltipsEnabled(),
-                'emptyText' => t('The favorites list is empty.'),
-                'title' => t('Dashboard favorites'),
-                'openInNewTabText' => t('Open in new tab'),
-                'dismissText' => t('Dismiss message'),
-                'sessionExpiredText' => t('Session expired. Please sign in again.'),
-                'overlayMessages' => $this->pullOverlayMessages(),
-                'keepOpenOnPageChange' => $favoritesEnabled && $this->settings->isKeepOpenOnPageChangeEnabled(),
-            ];
-            if ($concreteVersionEnabled) {
-                $toolbarConfig['concreteVersion'] = [
-                    'name' => 'ConcreteCMS',
-                    'version' => $this->getConcreteCmsVersion(),
-                ];
-            }
-            if ($favoritesEnabled && $this->settings->isSearchEnabled()) {
-                $toolbarConfig['search'] = [
-                    'url' => (string) \URL::to($this->managerPath, 'search_dashboard_pages'),
-                    'toggleUrl' => (string) \URL::to($this->managerPath, 'toggle_dashboard_page'),
-                    'token' => $this->app->make('token')->generate('dashboard_favorites_manager_toggle_dashboard_page'),
-                    'placeholder' => t('Search dashboard pages by name or path'),
-                    'loadingText' => t('Loading dashboard pages...'),
-                    'emptyText' => t('No dashboard pages found.'),
-                    'errorText' => t('Unable to search dashboard pages.'),
-                    'minLength' => ToolbarSettings::SEARCH_MIN_LENGTH,
-                    'clearText' => t('Clear search'),
-                    'resultCountText' => t('results: %s'),
-                    'orderByText' => t('Order by'),
-                    'orderByLabelText' => t('order by: '),
-                    'nameText' => t('name'),
-                    'pathText' => t('path'),
-                    'addText' => t('Add to favorites'),
-                    'removeText' => t('Remove from favorites'),
-                    'openText' => t('Open page'),
-                ];
-            }
-            if ($favoritesEnabled && $this->settings->isClearCacheEnabled() && $this->canUseToolbarClearCache()) {
-                $toolbarConfig['clearCache'] = [
-                    'url' => (string) \URL::to($this->managerPath, 'toolbar_clear_cache'),
-                    'token' => $this->app->make('token')->generate('clear_cache'),
-                    'label' => t('Clear cache now!'),
-                    'errorText' => t('Unable to clear cache.'),
-                ];
-            }
-            if ($favoritesEnabled && $this->settings->isLogoutEnabled()) {
-                $toolbarConfig['logout'] = [
-                    'url' => (string) \URL::to('/login', 'do_logout', $this->app->make('token')->generate('do_logout')),
-                    'label' => t('Log out'),
-                ];
-            }
-
+            $toolbarConfig = $this->buildToolbarConfig($view, $favoritesEnabled, $concreteVersionEnabled);
             $view->addFooterItem('<script>window.DashboardFavoritesManagerToolbar=' . json_encode($toolbarConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script>');
             $view->requireAsset(self::TOOLBAR_ASSET);
         });
+    }
+
+    private function buildToolbarConfig(PageView $view, $favoritesEnabled, $concreteVersionEnabled)
+    {
+        $toolbarConfig = [
+            'enabled' => true,
+            'favoritesEnabled' => $favoritesEnabled,
+            'favorites' => $favoritesEnabled ? $this->favoritesService->getToolbarFavoriteLinks() : [],
+            'currentPageID' => (int) $view->getCollectionObject()->getCollectionID(),
+            'toolbarTooltips' => (bool) $this->app->make('config')->get('concrete.accessibility.toolbar_tooltips') && $this->settings->isTooltipsEnabled(),
+            'emptyText' => t('The favorites list is empty.'),
+            'title' => t('Dashboard favorites'),
+            'openInNewTabText' => t('Open in new tab'),
+            'dismissText' => t('Dismiss message'),
+            'sessionExpiredText' => t('Session expired. Please sign in again.'),
+            'overlayMessages' => $this->pullOverlayMessages(),
+            'keepOpenOnPageChange' => $favoritesEnabled && $this->settings->isKeepOpenOnPageChangeEnabled(),
+        ];
+        if ($concreteVersionEnabled) {
+            $toolbarConfig['concreteVersion'] = [
+                'name' => 'ConcreteCMS',
+                'version' => $this->getConcreteCmsVersion(),
+            ];
+        }
+        if (!$favoritesEnabled) {
+            return $toolbarConfig;
+        }
+
+        if ($this->settings->isSearchEnabled()) {
+            $toolbarConfig['search'] = $this->buildSearchConfig();
+        }
+        if ($this->settings->isClearCacheEnabled() && $this->canUseToolbarClearCache()) {
+            $toolbarConfig['clearCache'] = $this->buildClearCacheConfig();
+        }
+        if ($this->settings->isLogoutEnabled()) {
+            $toolbarConfig['logout'] = $this->buildLogoutConfig();
+        }
+
+        return $toolbarConfig;
+    }
+
+    private function buildSearchConfig()
+    {
+        return [
+            'url' => (string) \URL::to($this->managerPath, 'search_dashboard_pages'),
+            'toggleUrl' => (string) \URL::to($this->managerPath, 'toggle_dashboard_page'),
+            'token' => $this->app->make('token')->generate('dashboard_favorites_manager_toggle_dashboard_page'),
+            'placeholder' => t('Search dashboard pages by name or path'),
+            'loadingText' => t('Loading dashboard pages...'),
+            'emptyText' => t('No dashboard pages found.'),
+            'errorText' => t('Unable to search dashboard pages.'),
+            'minLength' => ToolbarSettings::SEARCH_MIN_LENGTH,
+            'clearText' => t('Clear search'),
+            'resultCountText' => t('results: %s'),
+            'orderByText' => t('Order by'),
+            'orderByLabelText' => t('order by: '),
+            'nameText' => t('name'),
+            'pathText' => t('path'),
+            'addText' => t('Add to favorites'),
+            'removeText' => t('Remove from favorites'),
+            'openText' => t('Open page'),
+        ];
+    }
+
+    private function buildClearCacheConfig()
+    {
+        return [
+            'url' => (string) \URL::to($this->managerPath, 'toolbar_clear_cache'),
+            'token' => $this->app->make('token')->generate('clear_cache'),
+            'label' => t('Clear cache now!'),
+            'errorText' => t('Unable to clear cache.'),
+        ];
+    }
+
+    private function buildLogoutConfig()
+    {
+        return [
+            'url' => (string) \URL::to('/login', 'do_logout', $this->app->make('token')->generate('do_logout')),
+            'label' => t('Log out'),
+        ];
     }
 
     private function registerAssets($package)
