@@ -995,6 +995,7 @@
         var requestID = 0;
         var cachedPages = null;
         var pendingPages = null;
+        var pendingFavorites = null;
 
         function fetchToolbarSearchPages() {
             if (cachedPages) {
@@ -1018,11 +1019,16 @@
                     }
 
                     cachedPages = (json.pages || []).map(search.preparePage);
+                    if (pendingFavorites) {
+                        refreshToolbarSearchFavorites(pendingFavorites);
+                        pendingFavorites = null;
+                    }
 
                     return cachedPages;
                 });
             }).catch(function (json) {
                 pendingPages = null;
+                pendingFavorites = null;
                 throw json;
             });
 
@@ -1078,12 +1084,13 @@
         }
 
         function refreshToolbarSearchFavorites(favorites) {
-            var lookup = updateToolbarSearchResultFavorites(results, favorites || [], searchConfig);
-
             if (!cachedPages) {
+                // Keep only the latest change made while the search was loading.
+                pendingFavorites = pendingPages ? favorites : null;
                 return;
             }
 
+            var lookup = updateToolbarSearchResultFavorites(results, favorites || [], searchConfig);
             for (var i = 0; i < cachedPages.length; i++) {
                 cachedPages[i].isFavorite = isToolbarSearchPageFavorite(cachedPages[i], lookup);
             }

@@ -4,6 +4,7 @@
     var displayedFavorites = new Map();
     var dashboardPageSearchPages = null;
     var dashboardPageSearchLoading = false;
+    var pendingSearchFavoriteIDs = null;
     var dashboardPageSearchCallbacks = [];
 
     function getJsonErrorMessage(json, fallback) {
@@ -375,6 +376,11 @@
 
     function syncDashboardPageFavoriteStates(favorites) {
         var lookup = getFavoritePageIDLookup(favorites);
+        if (dashboardPageSearchLoading) {
+            // A change from the star menu supersedes the pending search response.
+            pendingSearchFavoriteIDs = lookup;
+            return;
+        }
         var items = document.querySelectorAll('[data-dashboard-page-id]');
         Array.prototype.forEach.call(items, function (item) {
             var pageID = parseInt(item.getAttribute('data-dashboard-page-id'), 10);
@@ -1238,6 +1244,9 @@
         });
 
         for (var i = 0; i < pages.length; i++) {
+            if (pendingSearchFavoriteIDs) {
+                pages[i].isFavorite = pendingSearchFavoriteIDs[pages[i].id] === true;
+            }
             results.appendChild(buildDashboardPageSearchItem(pages[i]));
         }
     }
@@ -1246,6 +1255,7 @@
         var callbacks = dashboardPageSearchCallbacks.slice();
         dashboardPageSearchCallbacks = [];
         dashboardPageSearchLoading = false;
+        pendingSearchFavoriteIDs = null;
 
         for (var i = 0; i < callbacks.length; i++) {
             callbacks[i](error, pages);

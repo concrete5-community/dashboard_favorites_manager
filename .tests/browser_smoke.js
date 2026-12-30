@@ -9,6 +9,7 @@
     const onError = error => errors.push(error.message);
     page.on('pageerror', onError);
     const baseUrl = 'http://127.0.0.1:8765/.tests/smoke_fixture.php';
+    const searchUrl = '**/fixture-only/search_dashboard_pages*';
     const rows = () => page.locator('tr[data-favorite-key]');
     const toolbarRows = () => page.locator('.dashboard-favorites-toolbar-link-row');
     const arrowStyle = link => link.evaluate(el => {
@@ -183,10 +184,53 @@
         });
         assert(await rows().count() === 0 && await toolbarRows().count() === 0, 'Empty state retained links');
         assert(await page.locator('.dashboard-favorites-manager-empty-favorites').isVisible(), 'Empty state message missing');
+
+        // Hold both searches until a newer favorites list has reached the page and menu.
+        await page.route(baseUrl, async route => {
+            const response = await route.fetch();
+            const search = {url: '/fixture-only/search_dashboard_pages', toggleUrl: '/fixture-only/toggle_dashboard_page', token: 'fixture'};
+            const body = (await response.text()).replace('window.DashboardFavoritesManagerToolbar = {',
+                'window.DashboardFavoritesManagerToolbar = {search: ' + JSON.stringify(search) + ',');
+            await route.fulfill({response, body});
+        }, {times: 1});
+        const stalePages = [
+            {id: 1, name: 'Test page A', path: '/dashboard/current', isFavorite: true},
+            {id: 8, name: 'Test page B', path: '/dashboard/files', isFavorite: false},
+        ];
+        let release;
+        const pending = new Promise(resolve => { release = resolve; });
+        await page.route(searchUrl, async route => {
+            await pending;
+            await route.fulfill({json: {success: true, pages: stalePages}});
+        });
+        await page.goto(baseUrl);
+        try {
+            const managerRequest = page.waitForRequest(searchUrl);
+            await page.locator('#dashboard-favorites-manager-page-search').fill('Test page');
+            await managerRequest;
+            const menuRequest = page.waitForRequest(searchUrl);
+            await page.locator('[data-dashboard-favorites-toolbar-button]').press('Enter');
+            await page.locator('.dashboard-favorites-toolbar-search-input').fill('Test page');
+            await menuRequest;
+            await page.evaluate(() => {
+                const favorites = [{pageID: 8, name: 'Test page B', path: '/dashboard/files', url: '/dashboard/files'}];
+                window.DashboardFavoritesManagerToolbarUpdate(favorites);
+                window.dispatchEvent(new CustomEvent('dashboardFavoritesManager:favoritesChanged', {detail: {favorites}}));
+            });
+        } finally {
+            release();
+        }
+        for (const [id, expected] of [[1, 'false'], [8, 'true']]) {
+            const manager = page.locator(`[data-dashboard-page-id="${id}"] [data-dashboard-page-toggle]`);
+            const menu = page.locator(`[data-dashboard-favorites-toolbar-search-page-id="${id}"] [data-dashboard-favorites-toolbar-search-toggle]`);
+            assert(await manager.getAttribute('aria-pressed') === expected, 'Late page search reverted favorite ' + id);
+            assert(await menu.getAttribute('aria-pressed') === expected, 'Late menu search reverted favorite ' + id);
+        }
         assert(errors.length === 0, 'Browser JavaScript errors: ' + errors.join('; '));
         if (failures.length) throw new Error(failures.join('\n'));
         return {checks, status: 'passed', variants: ['desktop light', 'desktop dark', 'mobile light', 'mobile dark'], ajax: 'mocked responses; real jQuery and DFM scripts', errors};
     } finally {
+        await page.unroute(searchUrl);
         await page.unroute('**/fixture-only/remove_favorites');
         await page.unroute('**/fixture-only/reorder_favorites');
         page.off('pageerror', onError);
