@@ -68,7 +68,7 @@ namespace {
         Events::$listeners = [];
         User::$writes = 0;
         User::$settings = [
-            'DASHBOARD_FAVORITES_MANAGER_TOOLBAR_ENABLED' => (int) $toolbarEnabled,
+            'DASHBOARD_FAVORITES_MANAGER_TOOLBAR_ENABLED' => (int) !$toolbarEnabled,
             'DASHBOARD_FAVORITES_MANAGER_TOOLBAR_SEARCH_ENABLED' => 0,
             'DASHBOARD_FAVORITES_MANAGER_TOOLBAR_CLEAR_CACHE_ENABLED' => 0,
             'DASHBOARD_FAVORITES_MANAGER_TOOLBAR_LOGOUT_ENABLED' => 0,
@@ -110,6 +110,11 @@ namespace {
             }
         };
         $controller = new Controller($app);
+        $settings = $controller->getToolbarSettings();
+        check($settings->isFavoritesEnabled() === !$toolbarEnabled, 'The manager read the wrong initial toolbar setting.');
+        $settings->setFavoritesEnabled($toolbarEnabled);
+        check(User::$writes === 1 && User::$settings['DASHBOARD_FAVORITES_MANAGER_TOOLBAR_ENABLED'] === (int) $toolbarEnabled, 'The manager did not save the toolbar setting.');
+        User::$writes = 0;
         $controller->on_start();
         check(User::$writes === 0, 'Startup must wait for the page view.');
         $event = new class {

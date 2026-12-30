@@ -59,81 +59,16 @@ class Controller extends Package
         // Run before dashboard controllers build the core favorites navigation,
         // including when the optional toolbar favorites menu is disabled.
         Events::addListener('on_page_view', function ($event) {
-            if ($this->getDashboardFavoriteNormalizer()->isDashboardPage($event->getPageObject()) || $this->isToolbarFavoritesEnabled()) {
+            if ($this->getDashboardFavoriteNormalizer()->isDashboardPage($event->getPageObject()) || $this->getToolbarSettings()->isFavoritesEnabled()) {
                 $this->getDashboardFavoritesService()->removeCurrentUserOrphanedFavorites();
             }
         });
         $this->getToolbarManager()->start($this);
     }
 
-    public function isToolbarFavoritesEnabled()
+    public function getToolbarSettings(): ToolbarSettings
     {
-        return $this->getToolbarSettings()->isFavoritesEnabled();
-    }
-
-    public function setToolbarFavoritesEnabled($enabled)
-    {
-        $this->getToolbarSettings()->setFavoritesEnabled($enabled);
-    }
-
-    public function isToolbarSearchEnabled()
-    {
-        return $this->getToolbarSettings()->isSearchEnabled();
-    }
-
-    public function setToolbarSearchEnabled($enabled)
-    {
-        $this->getToolbarSettings()->setSearchEnabled($enabled);
-    }
-
-    public function isToolbarClearCacheEnabled()
-    {
-        return $this->getToolbarSettings()->isClearCacheEnabled();
-    }
-
-    public function setToolbarClearCacheEnabled($enabled)
-    {
-        $this->getToolbarSettings()->setClearCacheEnabled($enabled);
-    }
-
-    public function isToolbarLogoutEnabled()
-    {
-        return $this->getToolbarSettings()->isLogoutEnabled();
-    }
-
-    public function setToolbarLogoutEnabled($enabled)
-    {
-        $this->getToolbarSettings()->setLogoutEnabled($enabled);
-    }
-
-    public function isToolbarConcreteVersionEnabled()
-    {
-        return $this->getToolbarSettings()->isConcreteVersionEnabled();
-    }
-
-    public function setToolbarConcreteVersionEnabled($enabled)
-    {
-        $this->getToolbarSettings()->setConcreteVersionEnabled($enabled);
-    }
-
-    public function isToolbarTooltipsEnabled()
-    {
-        return $this->getToolbarSettings()->isTooltipsEnabled();
-    }
-
-    public function setToolbarTooltipsEnabled($enabled)
-    {
-        $this->getToolbarSettings()->setTooltipsEnabled($enabled);
-    }
-
-    public function isToolbarKeepOpenOnPageChangeEnabled()
-    {
-        return $this->getToolbarSettings()->isKeepOpenOnPageChangeEnabled();
-    }
-
-    public function setToolbarKeepOpenOnPageChangeEnabled($enabled)
-    {
-        $this->getToolbarSettings()->setKeepOpenOnPageChangeEnabled($enabled);
+        return new ToolbarSettings();
     }
 
     public function install()
@@ -227,11 +162,6 @@ class Controller extends Package
             $this->getDashboardFavoritesService(),
             self::MANAGER_PATH
         );
-    }
-
-    private function getToolbarSettings()
-    {
-        return new ToolbarSettings();
     }
 
     private function getDashboardFavoritesRepairer()
