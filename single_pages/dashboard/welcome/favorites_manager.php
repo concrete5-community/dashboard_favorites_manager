@@ -114,7 +114,7 @@ if ($initialFavoriteLinksJson === false) {
         <?php if (empty($pendingPackageUpdate)) { ?>
             <?= t('Version') ?> <strong><?= h($packageVersion) ?></strong> -
         <?php } ?>
-        <?= t('Author:') ?> <strong><?= h('DigitMaster') ?></strong> -
+        <?= t('Author:') ?> <strong><?= h('Francesco Petrone (digitmaster)') ?></strong> -
         <?= h(t('Dedicated to mlocati, my Concrete CMS mentor')) ?>
     </div>
     <?php if (!empty($pendingPackageUpdate)) { ?>

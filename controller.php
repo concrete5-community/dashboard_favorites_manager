@@ -42,7 +42,7 @@ class Controller extends Package
 
     public function getPackageDescription()
     {
-        return t('Manage, reorder, and remove Concrete CMS dashboard favorites. - Author: DigitMaster');
+        return t('Manage, reorder, and remove Concrete CMS dashboard favorites. - Author: Francesco Petrone (digitmaster)');
     }
 
     public function getPackageAutoloaderRegistries()
