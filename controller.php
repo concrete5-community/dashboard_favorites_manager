@@ -31,7 +31,7 @@ class Controller extends Package
 
     protected $appVersionRequired = '9.2.0';
 
-    protected $pkgVersion = '1.3.0';
+    protected $pkgVersion = '1.4.1';
 
     private $dashboardFavoritesService;
 
