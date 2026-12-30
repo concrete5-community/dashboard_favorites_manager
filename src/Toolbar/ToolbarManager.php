@@ -12,7 +12,7 @@ use Concrete\Core\Page\View\PageView;
 use Concrete\Core\Support\Facade\Events;
 use Concrete\Core\User\User;
 use Concrete\Core\View\View;
-use Concrete\Package\DashboardFavoritesManager\Favorites\DashboardFavoritesService;
+use Concrete\Package\DashboardFavoritesManager\Favorites\DashboardFavoritesReader;
 use Concrete\Package\DashboardFavoritesManager\Message\OverlayMessageQueue;
 
 class ToolbarManager
@@ -36,7 +36,7 @@ class ToolbarManager
     public function __construct(
         $app,
         ToolbarSettings $settings,
-        DashboardFavoritesService $favoritesService,
+        DashboardFavoritesReader $favoritesService,
         $managerPath
     ) {
         $this->app = $app;

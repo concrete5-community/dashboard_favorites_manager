@@ -114,7 +114,10 @@ namespace {
         }
     }
 
-    require __DIR__ . '/../src/Favorites/DashboardFavoriteNormalizer.php';
-    require __DIR__ . '/../src/Favorites/DashboardFavoritesService.php';
+    require_once __DIR__ . '/../src/Favorites/DashboardFavoriteNormalizer.php';
+    require_once __DIR__ . '/../src/Favorites/DashboardFavoritePageResolver.php';
+    require_once __DIR__ . '/../src/Favorites/DashboardFavoritesTransfer.php';
+    require_once __DIR__ . '/../src/Favorites/DashboardFavoritesReader.php';
+    require_once __DIR__ . '/../src/Favorites/DashboardFavoritesService.php';
 
 }

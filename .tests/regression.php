@@ -7,6 +7,7 @@ require __DIR__ . '/bootstrap.php';
 use Concrete\Core\Page\Page;
 use Concrete\Core\User\User;
 use Concrete\Package\DashboardFavoritesManager\Favorites\DashboardFavoriteNormalizer;
+use Concrete\Package\DashboardFavoritesManager\Favorites\DashboardFavoritesReader;
 use Concrete\Package\DashboardFavoritesManager\Favorites\DashboardFavoritesService;
 
 $passed = 0;
@@ -248,6 +249,32 @@ scenario('export import round trip and unavailable report', function ($service) 
     check($report['imported'] === 1 && $report['skippedInvalid'] === 1, 'Import counts wrong.');
     check(count($service->getToolbarFavoriteLinks()) === 1, 'Import restored an orphan.');
     check($service->importDashboardFavorites($payload['favorites'], function () { return true; })['skippedExisting'] === 1, 'Repeated import duplicated favorite.');
+});
+scenario('shared reader preserves stored names and checks visibility on every read', function ($service) {
+    User::$items = [['pageID' => 1, 'name' => ''], ['pageID' => 3, 'name' => 'Hidden']];
+    $reader = new DashboardFavoritesReader(new stdClass(), $service->getManagerPath(), new DashboardFavoriteNormalizer());
+    check(array_column($reader->getToolbarFavoriteLinks(), 'pageID') === [1], 'Toolbar included a private page.');
+    check($reader->getManagerFavoriteLinks()[0]['name'] === Page::$pages[1]->getCollectionName(), 'Display fallback was lost.');
+    check(array_column($reader->getDashboardFavoriteExportPayload()['favorites'], 'name') === ['', 'Hidden'], 'Export substituted display labels.');
+    Page::$pages[1]->visible = false;
+    check($reader->getToolbarFavoriteLinks() === [], 'Cached page bypassed the permission check.');
+    check(Page::$idReads === 2 && User::$writes === 0, 'Reading links repeated lookups or saved preferences.');
+});
+scenario('mixed import saves once and repeating it preserves the list', function ($service) {
+    $payload = [];
+    foreach ([1, 3, 2, 1] as $id) {
+        $payload[] = ['path' => Page::$pages[$id]->getCollectionPath(), 'name' => 'Source label'];
+    }
+    $allowed = static function (Page $page) {
+        return $page->visible === true;
+    };
+    $report = $service->importDashboardFavorites($payload, $allowed);
+    check(array_column($report['rows'], 'status') === ['imported', 'unavailable', 'imported', 'existing'], 'Incorrect row statuses.');
+    check(array_column(User::$items, 'pageID') === [1, 2] && User::$writes === 1, 'Import did not save both visible pages together.');
+    $saved = User::$items;
+    $repeat = $service->importDashboardFavorites($payload, $allowed);
+    check($repeat['skippedExisting'] === 3 && $repeat['skippedInvalid'] === 1, 'Repeated import miscounted duplicates.');
+    check(User::$items === $saved && User::$writes === 1, 'A duplicate import rewrote the list.');
 });
 scenario('import rejects invalid format and permissions', function ($service) {
     check(!$service->getImportPayloadFavorites(['format' => 'other', 'version' => 1, 'favorites' => []])['success'], 'Wrong format accepted.');

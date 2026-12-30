@@ -59,6 +59,51 @@ class DashboardFavoriteNormalizer
         return (string) \URL::to((string) $path);
     }
 
+    public function getItemPageID(array $item)
+    {
+        return (int) ($item['pageID'] ?? 0);
+    }
+
+    public function getItemUrl(array $item)
+    {
+        return (string) ($item['url'] ?? '');
+    }
+
+    public function getItemName(array $item)
+    {
+        return (string) ($item['name'] ?? '');
+    }
+
+    public function hasSelectionIdentity(array $item)
+    {
+        return $this->getItemPageID($item) > 0 || $this->getItemUrl($item) !== '';
+    }
+
+    public function getSelectionKey($pageID, $url, $name)
+    {
+        return hash('sha256', (int) $pageID . '|' . (string) $url . '|' . (string) $name);
+    }
+
+    public function getSelectionKeyFromItem(array $item)
+    {
+        return $this->getSelectionKey(
+            $this->getItemPageID($item),
+            $this->getItemUrl($item),
+            $this->getItemName($item)
+        );
+    }
+
+    public function createItem(Page $page, $path = null)
+    {
+        return [
+            'name' => (string) $page->getCollectionName(),
+            'url' => $this->getDashboardFavoriteUrlFromPath($path ?? $this->getPagePath($page)),
+            'pageID' => (int) $page->getCollectionID(),
+            'isActive' => false,
+            'children' => [],
+        ];
+    }
+
     public function normalizeItems(array $items)
     {
         $normalized = [];
