@@ -59,7 +59,6 @@ namespace {
     use Concrete\Package\DashboardFavoritesManager\Controller;
 
     require __DIR__ . '/../src/Favorites/DashboardFavoritesRepairer.php';
-    require __DIR__ . '/../src/Search/DashboardPageSearch.php';
     require __DIR__ . '/../src/Message/OverlayMessageQueue.php';
     require __DIR__ . '/../src/Toolbar/ToolbarSettings.php';
     require __DIR__ . '/../src/Toolbar/ToolbarManager.php';

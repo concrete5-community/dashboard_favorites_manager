@@ -7,6 +7,7 @@ namespace Concrete\Package\DashboardFavoritesManager\Favorites;
 defined('C5_EXECUTE') or die('Access Denied.');
 
 use Concrete\Core\Page\Page;
+use Concrete\Package\DashboardFavoritesManager\Search\DashboardPageAccess;
 
 /**
  * Share page lookups across cleanup, the toolbar, the manager and file transfers.
@@ -40,7 +41,7 @@ class DashboardFavoritePageResolver
                 'name' => $this->normalizer->getItemName($item),
                 'url' => $this->normalizer->getItemUrl($item),
                 'urlPath' => $urlPath,
-                'isAvailable' => $pagePath !== '' && $this->canViewPage($page),
+                'isAvailable' => $pagePath !== '' && DashboardPageAccess::canView($page),
             ];
         }
 
@@ -81,21 +82,5 @@ class DashboardFavoritePageResolver
         $page = $this->getPageByID($pageID);
 
         return $this->normalizer->isDashboardPage($page) ? $this->normalizer->getPagePath($page) : '';
-    }
-
-    private function canViewPage($page)
-    {
-        if (!$page instanceof Page) {
-            return false;
-        }
-
-        try {
-            $permissions = new \Permissions($page);
-
-            return (bool) $permissions->canViewPage();
-        } catch (\Throwable $e) {
-            // Permission failures should hide the page instead of breaking it.
-            return false;
-        }
     }
 }

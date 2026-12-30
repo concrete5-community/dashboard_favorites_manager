@@ -14,6 +14,7 @@ use Concrete\Core\User\User;
 use Concrete\Core\View\View;
 use Concrete\Package\DashboardFavoritesManager\Favorites\DashboardFavoritesReader;
 use Concrete\Package\DashboardFavoritesManager\Message\OverlayMessageQueue;
+use Concrete\Package\DashboardFavoritesManager\Search\DashboardPageAccess;
 
 class ToolbarManager
 {
@@ -99,7 +100,7 @@ class ToolbarManager
         if ($this->settings->isSearchEnabled()) {
             $toolbarConfig['search'] = $this->buildSearchConfig();
         }
-        if ($this->settings->isClearCacheEnabled() && $this->canUseToolbarClearCache()) {
+        if ($this->settings->isClearCacheEnabled() && DashboardPageAccess::canClearCache()) {
             $toolbarConfig['clearCache'] = $this->buildClearCacheConfig();
         }
         if ($this->settings->isLogoutEnabled()) {
@@ -186,28 +187,6 @@ class ToolbarManager
         }
 
         return true;
-    }
-
-    private function canUseToolbarClearCache()
-    {
-        $page = Page::getByPath('/dashboard/system/optimization/clearcache');
-        if (!$page instanceof Page || $page->isError()) {
-            return false;
-        }
-
-        return $this->canViewPage($page);
-    }
-
-    private function canViewPage(Page $page)
-    {
-        try {
-            $permissions = new \Permissions($page);
-
-            return (bool) $permissions->canViewPage();
-        } catch (\Throwable $e) {
-            // Permission failures should hide toolbar actions instead of breaking the toolbar.
-            return false;
-        }
     }
 
     private function getConcreteCmsVersion()

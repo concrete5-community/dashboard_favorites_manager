@@ -10,12 +10,13 @@ use Concrete\Core\Cache\Command\ClearCacheCommand;
 use Concrete\Core\Package\PackageService;
 use Concrete\Core\Page\Controller\DashboardPageController;
 use Concrete\Core\Page\Page;
-use Concrete\Core\Page\PageList;
 use Concrete\Core\Permission\Checker;
 use Concrete\Core\User\User;
 use Concrete\Package\DashboardFavoritesManager\Favorites\DashboardFavoriteNormalizer;
 use Concrete\Package\DashboardFavoritesManager\Favorites\DashboardFavoritesService;
 use Concrete\Package\DashboardFavoritesManager\Message\OverlayMessageQueue;
+use Concrete\Package\DashboardFavoritesManager\Search\DashboardPageAccess;
+use Concrete\Package\DashboardFavoritesManager\Search\DashboardPageCatalog;
 use Concrete\Package\DashboardFavoritesManager\Search\DashboardPageSearch;
 use Concrete\Package\DashboardFavoritesManager\Toolbar\ToolbarManager;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -31,9 +32,7 @@ class FavoritesManager extends DashboardPageController
 
     private const IMPORT_FILE_MAX_BYTES = 65536;
 
-    private $dashboardDirectTargetCache = [];
-
-    private $dashboardParentActionCache = [];
+    private $dashboardPageCatalog;
 
     private $dashboardFavoriteNormalizer;
 
@@ -59,7 +58,7 @@ class FavoritesManager extends DashboardPageController
         $this->set('toolbarTooltipsEnabled', $packageController->isToolbarTooltipsEnabled());
         $this->set('toolbarKeepOpenOnPageChangeEnabled', $packageController->isToolbarKeepOpenOnPageChangeEnabled());
         $this->set('dashboardPageSearchMinLength', DashboardPageSearch::MIN_LENGTH);
-        $this->set('canUseToolbarClearCache', $this->canUseToolbarClearCache());
+        $this->set('canUseToolbarClearCache', DashboardPageAccess::canClearCache());
         $this->set('toolbarSettingsToken', $this->app->make('token')->generate('dashboard_favorites_manager_toolbar_settings'));
         $this->set('toggleDashboardPageToken', $this->app->make('token')->generate('dashboard_favorites_manager_toggle_dashboard_page'));
         $this->set('removeFavoritesToken', $this->app->make('token')->generate('dashboard_favorites_manager_remove'));
@@ -79,7 +78,7 @@ class FavoritesManager extends DashboardPageController
 
         $toolbarEnabled = (string) $this->request->request->get('toolbar_favorites_enabled') === '1';
         $searchEnabled = $toolbarEnabled && (string) $this->request->request->get('toolbar_search_enabled') === '1';
-        $clearCacheEnabled = $toolbarEnabled && $this->canUseToolbarClearCache() && (string) $this->request->request->get('toolbar_clear_cache_enabled') === '1';
+        $clearCacheEnabled = $toolbarEnabled && DashboardPageAccess::canClearCache() && (string) $this->request->request->get('toolbar_clear_cache_enabled') === '1';
         $logoutEnabled = $toolbarEnabled && (string) $this->request->request->get('toolbar_logout_enabled') === '1';
         $concreteVersionEnabled = (string) $this->request->request->get('toolbar_concrete_version_enabled') === '1';
         $tooltipsEnabled = $toolbarEnabled && (string) $this->request->request->get('toolbar_tooltips_enabled') === '1';
@@ -102,7 +101,7 @@ class FavoritesManager extends DashboardPageController
             return $this->handleToolbarClearCacheResponse(false, $this->app->make('token')->getErrorMessage(), 400);
         }
 
-        if (!$this->canUseToolbarClearCache()) {
+        if (!DashboardPageAccess::canClearCache()) {
             return $this->handleToolbarClearCacheResponse(false, t('You do not have permission to clear the cache.'), 403);
         }
 
@@ -164,7 +163,8 @@ class FavoritesManager extends DashboardPageController
             ]);
         }
 
-        $pages = $this->getDashboardPageTree();
+        $favorites = $this->getDashboardFavoritesService()->getManagerFavoriteLinks();
+        $pages = $this->getDashboardPageCatalog()->getDashboardPageTree($favorites);
         if (!$returnAll) {
             $pages = $this->getDashboardPageSearch()->filterPages(
                 $pages,
@@ -275,9 +275,7 @@ class FavoritesManager extends DashboardPageController
 
         $this->storeImportReport($service->importDashboardFavorites(
             $payloadFavorites['favorites'],
-            function (Page $page) {
-                return $this->isSearchableDashboardPage($page) && $this->canViewDashboardPage($page);
-            }
+            [$this->getDashboardPageCatalog(), 'canAddFavorite']
         ));
     }
 
@@ -364,69 +362,6 @@ class FavoritesManager extends DashboardPageController
         ];
     }
 
-    private function getDashboardPageTree()
-    {
-        $favoritePageIDs = [];
-        foreach ($this->getDashboardFavoritesService()->getManagerFavoriteLinks() as $favorite) {
-            $pageID = (int) ($favorite['pageID'] ?? 0);
-            if ($pageID > 0) {
-                $favoritePageIDs[$pageID] = true;
-            }
-        }
-
-        $pages = [];
-        $addedPageIDs = [];
-
-        $dashboardPage = Page::getByPath(self::DASHBOARD_PATH);
-        if ($dashboardPage instanceof Page) {
-            $this->addDashboardPageTreeItem($dashboardPage, $favoritePageIDs, $pages, $addedPageIDs);
-        }
-
-        $pageList = new PageList();
-        if (method_exists($pageList, 'includeSystemPages')) {
-            $pageList->includeSystemPages();
-        }
-        $pageList->filterByPath(self::DASHBOARD_PATH);
-
-        foreach ($pageList->getResults() as $page) {
-            $this->addDashboardPageTreeItem($page, $favoritePageIDs, $pages, $addedPageIDs, false);
-        }
-
-        usort($pages, static function ($a, $b) {
-            $nameComparison = strnatcasecmp($a['name'], $b['name']);
-            if ($nameComparison !== 0) {
-                return $nameComparison;
-            }
-
-            return strnatcasecmp($a['path'], $b['path']);
-        });
-
-        return $pages;
-    }
-
-    private function addDashboardPageTreeItem(Page $page, array $favoritePageIDs, array &$pages, array &$addedPageIDs, $checkPermissions = true)
-    {
-        if (!$this->isSearchableDashboardPage($page) || ($checkPermissions && !$this->canViewDashboardPage($page))) {
-            return;
-        }
-
-        $pageID = (int) $page->getCollectionID();
-        if (isset($addedPageIDs[$pageID])) {
-            return;
-        }
-
-        $addedPageIDs[$pageID] = true;
-        $normalizer = $this->getDashboardFavoriteNormalizer();
-        $path = $normalizer->getPagePath($page);
-        $pages[] = $this->getDashboardPageSearch()->preparePage([
-            'id' => $pageID,
-            'name' => (string) $page->getCollectionName(),
-            'path' => $path,
-            'url' => $normalizer->getDashboardFavoriteUrlFromPath($path),
-            'isFavorite' => isset($favoritePageIDs[$pageID]),
-        ]);
-    }
-
     private function handleToggleDashboardPageResponse($success, $message, array $data = [])
     {
         if ($this->request->isXmlHttpRequest()) {
@@ -477,7 +412,7 @@ class FavoritesManager extends DashboardPageController
         }
 
         $page = Page::getByID((int) $pageID);
-        if (!$this->isSearchableDashboardPage($page) || !$this->canViewDashboardPage($page)) {
+        if (!$this->getDashboardPageCatalog()->canAddFavorite($page)) {
             return [
                 'success' => false,
                 'message' => t('Invalid dashboard page selected.'),
@@ -557,152 +492,16 @@ class FavoritesManager extends DashboardPageController
         return $this->dashboardPageSearch;
     }
 
-    private function isSearchableDashboardPage($page)
+    private function getDashboardPageCatalog()
     {
-        $normalizer = $this->getDashboardFavoriteNormalizer();
-        $path = $normalizer->getPagePath($page);
-        if (!$normalizer->isDashboardPage($page) || (int) $page->getCollectionID() <= 0 || $path === '') {
-            return false;
+        if (!$this->dashboardPageCatalog instanceof DashboardPageCatalog) {
+            $this->dashboardPageCatalog = new DashboardPageCatalog(
+                $this->getDashboardFavoriteNormalizer(),
+                $this->getDashboardPageSearch()
+            );
         }
 
-        return $this->isDirectDashboardFavoriteTarget($page, $path);
-    }
-
-    private function isDirectDashboardFavoriteTarget(Page $page, $path)
-    {
-        $path = (string) $path;
-        if (isset($this->dashboardDirectTargetCache[$path])) {
-            return $this->dashboardDirectTargetCache[$path];
-        }
-
-        $this->dashboardDirectTargetCache[$path] = true;
-
-        if ($path === self::DASHBOARD_PATH || $this->hasDedicatedDashboardController($page)) {
-            return true;
-        }
-
-        $parentPath = $this->getDashboardParentPath($path);
-        if ($parentPath !== '' && $parentPath !== $path) {
-            $parentPage = Page::getByPath($parentPath);
-            $segment = basename($path);
-            if ($this->getDashboardFavoriteNormalizer()->isDashboardPage($parentPage) && $segment !== '') {
-                $this->dashboardDirectTargetCache[$path] = !$this->parentDashboardControllerHandlesSegment($parentPage, $segment);
-            }
-        }
-
-        return $this->dashboardDirectTargetCache[$path];
-    }
-
-    private function hasDedicatedDashboardController(Page $page)
-    {
-        try {
-            $controller = $page->getPageController();
-        } catch (\Throwable $e) {
-            // Pages whose controller cannot be built are not safe direct search targets.
-            return false;
-        }
-
-        return is_object($controller) && get_class($controller) !== 'Concrete\Core\Page\Controller\PageController';
-    }
-
-    private function getDashboardParentPath($path)
-    {
-        $path = trim((string) $path);
-        if ($path === '' || $path === self::DASHBOARD_PATH) {
-            return '';
-        }
-
-        $parentPath = rtrim(dirname($path), '\\/');
-
-        return $parentPath === '' || $parentPath === '.' ? '' : $parentPath;
-    }
-
-    private function parentDashboardControllerHandlesSegment(Page $parentPage, $segment)
-    {
-        $parentPath = $this->getDashboardFavoriteNormalizer()->getPagePath($parentPage);
-        $segment = trim((string) $segment);
-        if ($parentPath === '' || $segment === '') {
-            return false;
-        }
-
-        $cacheKey = $parentPath . '|' . $segment;
-        if (isset($this->dashboardParentActionCache[$cacheKey])) {
-            return $this->dashboardParentActionCache[$cacheKey];
-        }
-
-        $this->dashboardParentActionCache[$cacheKey] = false;
-
-        try {
-            $controller = $parentPage->getPageController();
-        } catch (\Throwable $e) {
-            // If the parent controller cannot load, treat the segment as unsupported.
-            $controller = null;
-        }
-
-        if (is_object($controller)) {
-            $normalizedSegment = str_replace('-', '_', $segment);
-            $methods = array_unique([
-                $segment,
-                $normalizedSegment,
-                $segment . '_page',
-                $normalizedSegment . '_page',
-            ]);
-
-            foreach ($methods as $method) {
-                if ($this->isPublicDashboardControllerAction($controller, $method)) {
-                    $this->dashboardParentActionCache[$cacheKey] = true;
-                    break;
-                }
-            }
-        }
-
-        return $this->dashboardParentActionCache[$cacheKey];
-    }
-
-    private function isPublicDashboardControllerAction($controller, $method)
-    {
-        try {
-            $reflection = new \ReflectionMethod(get_class($controller), (string) $method);
-        } catch (\ReflectionException $e) {
-            // Missing methods simply mean the dashboard segment is not a public action.
-            return false;
-        }
-
-        $declaringClass = $reflection->getDeclaringClass()->getName();
-        if (in_array($declaringClass, [
-            'Concrete\Core\Controller\Controller',
-            'Concrete\Core\Controller\AbstractController',
-            'Concrete\Core\Page\Controller\PageController',
-        ], true)) {
-            return false;
-        }
-
-        return $reflection->isPublic()
-            && !$reflection->isConstructor()
-            && !str_starts_with((string) $method, 'on_')
-            && !str_starts_with((string) $method, '__');
-    }
-
-    private function canViewDashboardPage(Page $page)
-    {
-        try {
-            $permissions = new \Permissions($page);
-
-            return (bool) $permissions->canViewPage();
-        } catch (\Throwable $e) {
-            // Permission failures should hide the page from search instead of breaking it.
-            return false;
-        }
-    }
-
-    private function canUseToolbarClearCache()
-    {
-        $page = Page::getByPath('/dashboard/system/optimization/clearcache');
-        if (!$page instanceof Page || $page->isError()) {
-            return false;
-        }
-
-        return $this->canViewDashboardPage($page);
+        return $this->dashboardPageCatalog;
     }
 
     private function handleToolbarClearCacheResponse($success, $message, $status = 200)

@@ -114,6 +114,9 @@ namespace {
         }
     }
 
+    require_once __DIR__ . '/../src/Search/DashboardPageAccess.php';
+    require_once __DIR__ . '/../src/Search/DashboardPageSearch.php';
+    require_once __DIR__ . '/../src/Search/DashboardPageCatalog.php';
     require_once __DIR__ . '/../src/Favorites/DashboardFavoriteNormalizer.php';
     require_once __DIR__ . '/../src/Favorites/DashboardFavoritePageResolver.php';
     require_once __DIR__ . '/../src/Favorites/DashboardFavoritesTransfer.php';

@@ -9,6 +9,9 @@ use Concrete\Core\User\User;
 use Concrete\Package\DashboardFavoritesManager\Favorites\DashboardFavoriteNormalizer;
 use Concrete\Package\DashboardFavoritesManager\Favorites\DashboardFavoritesReader;
 use Concrete\Package\DashboardFavoritesManager\Favorites\DashboardFavoritesService;
+use Concrete\Package\DashboardFavoritesManager\Search\DashboardPageAccess;
+use Concrete\Package\DashboardFavoritesManager\Search\DashboardPageCatalog;
+use Concrete\Package\DashboardFavoritesManager\Search\DashboardPageSearch;
 
 $passed = 0;
 function scenario($name, callable $test)
@@ -218,6 +221,37 @@ scenario('invalid display order and guest writes are rejected', function ($servi
     check(!$service->setDisplayOrder('unknown') && !$service->setDisplayOrder(['asc']), 'Invalid display order accepted.');
     User::$registered = false;
     check(!$service->setDisplayOrder('asc') && User::$writes === 0, 'Guest or invalid order wrote settings.');
+});
+scenario('cache permission follows page visibility and fails closed', function () {
+    check(!DashboardPageAccess::canClearCache(), 'Missing cache page allowed.');
+    $page = new Page(6, '/dashboard/system/optimization/clearcache');
+    Page::$pages[6] = $page;
+    check(DashboardPageAccess::canClearCache(), 'Visible cache page rejected.');
+    $page->visible = false;
+    check(!DashboardPageAccess::canClearCache(), 'Hidden cache page allowed.');
+    $page->visible = 'throw';
+    check(!DashboardPageAccess::canClearCache(), 'Failed permission check allowed cache clearing.');
+});
+scenario('catalog distinguishes direct pages from parent actions and rechecks access', function () {
+    $catalog = new DashboardPageCatalog(new DashboardFavoriteNormalizer(), new DashboardPageSearch());
+    Page::$pages[6] = new class(6, '/dashboard/reports') extends Page {
+        public function getPageController()
+        {
+            return new class {
+                public function edit()
+                {
+                    check(false, 'Looking up a dashboard action must not execute it.');
+                }
+            };
+        }
+    };
+    $action = new Page(7, '/dashboard/reports/edit');
+    $direct = new Page(8, '/dashboard/reports/summary');
+    check(!$catalog->canAddFavorite($action), 'Parent action accepted as a direct favorite.');
+    check($catalog->canAddFavorite($direct), 'Direct page rejected.');
+    $direct->visible = false;
+    check(!$catalog->canAddFavorite($direct), 'Cached route bypassed the permission check.');
+    check(Page::$pathReads === 2, 'Repeated parent lookups for the same route.');
 });
 scenario('lookup cache within request', function ($service) {
     User::$items = [['url' => '/dashboard/current'], ['url' => '/dashboard/current'], ['pageID' => 2], ['pageID' => 2]];
